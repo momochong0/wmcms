@@ -1,0 +1,38 @@
+<div class="toolbar">
+  <p class="muted">独立页面用于「关于本站」「投稿指南」等固定内容；已发布且勾选「显示在导航」的页面会出现在前台主导航中。</p>
+  <a class="btn btn-primary" href="/admin/pages/create">新建页面</a>
+</div>
+
+<section class="panel">
+  {{ if .Pages }}
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th>标题</th><th>Slug</th><th>状态</th><th>前台导航</th><th class="num">排序</th><th class="actions-col">操作</th></tr></thead>
+      <tbody>
+        {{ range .Pages }}
+        <tr>
+          <td><a class="row-title" href="/admin/pages/{{ .ID }}/edit">{{ .Title }}</a></td>
+          <td><code>/page/{{ .Slug }}</code></td>
+          <td><span class="status status-{{ .Status }}">{{ .StatusText }}</span></td>
+          <td>{{ if .ShowInNav }}是{{ else }}<span class="muted">否</span>{{ end }}</td>
+          <td class="num">{{ .SortOrder }}</td>
+          <td class="actions">
+            <a href="/admin/pages/{{ .ID }}/edit">编辑</a>
+            {{ if eq .Status "published" }}<a href="/page/{{ .Slug }}" target="_blank" rel="noopener">查看</a>{{ end }}
+            <form action="/admin/pages/{{ .ID }}/delete" method="post" class="inline-form" data-confirm="确定删除页面「{{ .Title }}」吗？">
+              <input type="hidden" name="csrf_token" value="{{ $.CSRF }}">
+              <button type="submit" class="link-btn danger">删除</button>
+            </form>
+          </td>
+        </tr>
+        {{ end }}
+      </tbody>
+    </table>
+  </div>
+  {{ else }}
+  <div class="empty">
+    <p>还没有独立页面。</p>
+    <p><a class="btn btn-primary" href="/admin/pages/create">新建第一个页面</a></p>
+  </div>
+  {{ end }}
+</section>

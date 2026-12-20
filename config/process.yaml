@@ -1,0 +1,13 @@
+# 自定义进程：随 `wmcms start` 一起拉起的常驻 worker
+# queue：消费 jobs 表中的队列任务（article.publish 等）
+queue:
+  handler: queue
+  count: 1
+  reloadable: true
+  enable: true
+# schedule：周期性执行 schedule.Kernel 中的定时任务（扫描到期文章、清理失败任务）
+schedule:
+  handler: schedule
+  count: 1
+  reloadable: true
+  enable: true

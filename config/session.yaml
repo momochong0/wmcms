@@ -1,0 +1,11 @@
+# Session 配置（后台登录与 CSRF 令牌依赖会话）
+driver: file
+path: ${SESSION_PATH:runtime/session}
+cookie: wmcms_session
+# 会话有效期（秒）
+lifetime: 7200
+http_only: true
+same_site: lax
+secure: false
+# 对 Session ID 做 HMAC-SHA256 签名，生产环境务必通过环境变量覆盖
+secret: ${SESSION_SECRET:wmcms-dev-session-secret-change-me}

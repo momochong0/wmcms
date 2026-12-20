@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>登录 · {{ index .Site "site_title" }}</title>
+  <link rel="stylesheet" href="/static/admin.css">
+</head>
+<body class="login-body">
+<main class="login-card">
+  <div class="login-brand">
+    <span class="brand-mark">W</span>
+    <div>
+      <h1>{{ index .Site "site_title" }}</h1>
+      <p>内容管理后台</p>
+    </div>
+  </div>
+  {{ if .Error }}<div class="alert alert-error" role="alert">{{ .Error }}</div>{{ end }}
+  {{ if .Flash }}<div class="alert alert-{{ .Flash.Type }}" role="status">{{ .Flash.Message }}</div>{{ end }}
+  <form action="/admin/login" method="post" class="form">
+    <input type="hidden" name="csrf_token" value="{{ .CSRF }}">
+    <input type="hidden" name="next" value="{{ .Next }}">
+    <label class="field">
+      <span>邮箱</span>
+      <input type="email" name="email" value="{{ .Email }}" required autofocus autocomplete="username" placeholder="admin@example.com">
+    </label>
+    <label class="field">
+      <span>密码</span>
+      <input type="password" name="password" required autocomplete="current-password" placeholder="请输入密码">
+    </label>
+    <button type="submit" class="btn btn-primary btn-block">登录</button>
+  </form>
+  <p class="login-foot"><a href="/">← 返回站点首页</a></p>
+</main>
+</body>
+</html>

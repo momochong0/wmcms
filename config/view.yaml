@@ -1,0 +1,4 @@
+# webmango 视图配置。wmcms 的页面由 handlers/render 组合渲染，
+# 这里声明资源目录以保持一致；模板缓存跟随 app.debug（debug=false 时缓存）。
+dir: resources/views
+ext: .html

@@ -1,0 +1,37 @@
+<div class="panel-grid">
+  <section class="panel">
+    <h2 class="panel-title">账号信息</h2>
+    <dl class="kv">
+      <dt>姓名</dt><dd>{{ .User.Name }}</dd>
+      <dt>邮箱</dt><dd>{{ .User.Email }}</dd>
+      <dt>角色</dt><dd>{{ if .User.IsAdmin }}管理员{{ else }}编辑{{ end }}</dd>
+      <dt>状态</dt><dd>{{ if .User.Active }}正常{{ else }}已停用{{ end }}</dd>
+      <dt>注册时间</dt><dd>{{ date .User.CreatedAt "2006-01-02 15:04" }}</dd>
+      <dt>最后登录</dt><dd>{{ if .User.LastLoginAt }}{{ date .User.LastLoginTime "2006-01-02 15:04" }}{{ else }}—{{ end }}</dd>
+    </dl>
+  </section>
+  <section class="panel">
+    <h2 class="panel-title">修改密码</h2>
+    {{ if .HasErrors }}<div class="alert alert-error" role="alert">修改失败，请检查下方标红的字段。</div>{{ end }}
+    <form action="/admin/profile/password" method="post" class="form">
+      <input type="hidden" name="csrf_token" value="{{ .CSRF }}">
+      <label class="field">
+        <span>当前密码</span>
+        <input type="password" name="current_password" required autocomplete="current-password">
+        {{ if .Errors.current_password }}<small class="field-error">{{ .Errors.current_password }}</small>{{ end }}
+      </label>
+      <label class="field">
+        <span>新密码</span>
+        <input type="password" name="password" required minlength="8" autocomplete="new-password">
+        <small class="field-hint">至少 8 位。</small>
+        {{ if .Errors.password }}<small class="field-error">{{ .Errors.password }}</small>{{ end }}
+      </label>
+      <label class="field">
+        <span>确认新密码</span>
+        <input type="password" name="password_confirm" required minlength="8" autocomplete="new-password">
+        {{ if .Errors.password_confirm }}<small class="field-error">{{ .Errors.password_confirm }}</small>{{ end }}
+      </label>
+      <button type="submit" class="btn btn-primary">更新密码</button>
+    </form>
+  </section>
+</div>

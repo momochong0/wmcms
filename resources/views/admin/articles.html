@@ -1,0 +1,69 @@
+<div class="toolbar">
+  <div class="tabs">
+    <a href="/admin/articles" class="{{ if eq .Filter.Status "" }}active{{ end }}">全部 <span>{{ .TotalCount }}</span></a>
+    {{ range .Statuses }}<a href="/admin/articles?status={{ .Value }}" class="{{ if eq $.Filter.Status .Value }}active{{ end }}">{{ .Label }} <span>{{ index $.Counts .Value }}</span></a>{{ end }}
+  </div>
+  <a class="btn btn-primary" href="/admin/articles/create">新建文章</a>
+</div>
+
+<form class="filter-bar" action="/admin/articles" method="get">
+  {{ if .Filter.Status }}<input type="hidden" name="status" value="{{ .Filter.Status }}">{{ end }}
+  <input type="search" name="q" value="{{ .Filter.Query }}" placeholder="搜索标题、摘要或正文…" aria-label="搜索文章">
+  <select name="category" aria-label="按分类筛选">
+    <option value="">全部分类</option>
+    {{ range .Categories }}<option value="{{ .Slug }}" {{ if eq $.Filter.Category .Slug }}selected{{ end }}>{{ .Name }}</option>{{ end }}
+  </select>
+  <button type="submit" class="btn">筛选</button>
+  {{ if or .Filter.Query .Filter.Category }}<a class="btn btn-ghost" href="/admin/articles">重置</a>{{ end }}
+</form>
+
+<section class="panel">
+  {{ if .Articles }}
+  <div class="table-wrap">
+    <table class="table">
+      <thead>
+        <tr><th>标题</th><th>分类</th><th>状态</th><th>作者</th><th class="num">浏览</th><th>发布时间</th><th class="actions-col">操作</th></tr>
+      </thead>
+      <tbody>
+        {{ range .Articles }}
+        <tr>
+          <td>
+            <a class="row-title" href="/admin/articles/{{ .ID }}/edit">{{ .Title }}</a>
+            <div class="row-sub">/article/{{ .Slug }}</div>
+          </td>
+          <td>{{ if .CategoryName }}{{ .CategoryName }}{{ else }}<span class="muted">未分类</span>{{ end }}</td>
+          <td><span class="status status-{{ .Status }}">{{ .StatusText }}</span></td>
+          <td>{{ if .AuthorName }}{{ .AuthorName }}{{ else }}<span class="muted">—</span>{{ end }}</td>
+          <td class="num">{{ .Views }}</td>
+          <td>{{ if .PublishedAt }}{{ date .PublishedTime "2006-01-02 15:04" }}{{ else }}<span class="muted">—</span>{{ end }}</td>
+          <td class="actions">
+            <a href="/admin/articles/{{ .ID }}/edit">编辑</a>
+            {{ if and (eq .Status "published") .Slug }}<a href="/article/{{ .Slug }}" target="_blank" rel="noopener">查看</a>{{ end }}
+            <form action="/admin/articles/{{ .ID }}/delete" method="post" class="inline-form" data-confirm="确定删除文章「{{ .Title }}」吗？此操作不可撤销。">
+              <input type="hidden" name="csrf_token" value="{{ $.CSRF }}">
+              <button type="submit" class="link-btn danger">删除</button>
+            </form>
+          </td>
+        </tr>
+        {{ end }}
+      </tbody>
+    </table>
+  </div>
+  {{ else }}
+  <div class="empty">
+    <p>没有符合条件的文章。</p>
+    <p><a class="btn btn-primary" href="/admin/articles/create">新建第一篇文章</a></p>
+  </div>
+  {{ end }}
+</section>
+
+{{ if .Pagination.Show }}
+<nav class="pagination" aria-label="分页">
+  {{ if .Pagination.HasPrev }}<a href="{{ .Pagination.PrevURL }}" rel="prev">← 上一页</a>{{ else }}<span class="disabled">← 上一页</span>{{ end }}
+  {{ range .Pagination.Pages }}
+    {{ if .Ellipsis }}<span class="ellipsis">…</span>{{ else if .Current }}<span class="current" aria-current="page">{{ .Number }}</span>{{ else }}<a href="{{ .URL }}">{{ .Number }}</a>{{ end }}
+  {{ end }}
+  {{ if .Pagination.HasNext }}<a href="{{ .Pagination.NextURL }}" rel="next">下一页 →</a>{{ else }}<span class="disabled">下一页 →</span>{{ end }}
+  <span class="page-info">共 {{ .Pagination.Total }} 条</span>
+</nav>
+{{ end }}

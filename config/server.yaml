@@ -1,0 +1,12 @@
+# HTTP 服务配置
+listen: ${APP_LISTEN:http://0.0.0.0:8787}
+# HTTP worker 数量；Windows 下框架会退化为单进程多路复用
+count: 4
+reuse_port: true
+graceful_timeout: 10
+watch: false
+watch_interval_ms: 500
+read_header_timeout: 5
+idle_timeout: 120
+# 请求体上限（字节），媒体上传上限 5MB 由应用层单独校验
+body_limit: 8388608

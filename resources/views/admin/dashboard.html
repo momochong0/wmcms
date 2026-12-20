@@ -1,0 +1,78 @@
+<div class="stat-grid">
+  <a class="stat-card" href="/admin/articles">
+    <span class="stat-label">全部文章</span>
+    <span class="stat-value">{{ .TotalArticles }}</span>
+    <span class="stat-hint">已发布 {{ .PublishedCount }} · 草稿 {{ .DraftCount }}</span>
+  </a>
+  <a class="stat-card" href="/admin/articles?status=scheduled">
+    <span class="stat-label">定时发布</span>
+    <span class="stat-value">{{ .ScheduledCount }}</span>
+    <span class="stat-hint">已归档 {{ .ArchivedCount }}</span>
+  </a>
+  <a class="stat-card" href="/admin/categories">
+    <span class="stat-label">分类</span>
+    <span class="stat-value">{{ .CategoryCount }}</span>
+    <span class="stat-hint">标签 {{ .TagCount }} 个</span>
+  </a>
+  <a class="stat-card" href="/admin/media">
+    <span class="stat-label">媒体文件</span>
+    <span class="stat-value">{{ .MediaCount }}</span>
+    <span class="stat-hint">累计阅读 {{ .TotalViews }} 次</span>
+  </a>
+</div>
+
+<div class="panel-grid">
+  <section class="panel">
+    <header class="panel-head">
+      <h2>最近文章</h2>
+      <a class="btn btn-small btn-primary" href="/admin/articles/create">新建文章</a>
+    </header>
+    {{ if .RecentArticles }}
+    <div class="table-wrap">
+      <table class="table">
+        <thead><tr><th>标题</th><th>状态</th><th>分类</th><th>发布时间</th><th></th></tr></thead>
+        <tbody>
+          {{ range .RecentArticles }}
+          <tr>
+            <td><a href="/admin/articles/{{ .ID }}/edit">{{ .Title }}</a></td>
+            <td><span class="status status-{{ .Status }}">{{ .StatusText }}</span></td>
+            <td>{{ if .CategoryName }}{{ .CategoryName }}{{ else }}<span class="muted">未分类</span>{{ end }}</td>
+            <td>{{ if .PublishedAt }}{{ date .PublishedTime "2006-01-02 15:04" }}{{ else }}<span class="muted">—</span>{{ end }}</td>
+            <td class="actions"><a href="/admin/articles/{{ .ID }}/edit">编辑</a></td>
+          </tr>
+          {{ end }}
+        </tbody>
+      </table>
+    </div>
+    {{ else }}
+    <p class="empty small">还没有文章，点击右上角「新建文章」开始创作。</p>
+    {{ end }}
+  </section>
+
+  <div class="stack">
+    <section class="panel">
+      <header class="panel-head"><h2>待发布文章</h2><span class="muted">{{ .ScheduledCount }} 篇</span></header>
+      {{ if .Scheduled }}
+      <ul class="simple-list">
+        {{ range .Scheduled }}
+        <li><a href="/admin/articles/{{ .ID }}/edit">{{ .Title }}</a><time>{{ if .PublishedAt }}{{ date .PublishedTime "2006-01-02 15:04" }}{{ end }}</time></li>
+        {{ end }}
+      </ul>
+      {{ else }}
+      <p class="empty small">没有等待定时发布的文章。</p>
+      {{ end }}
+    </section>
+    <section class="panel">
+      <header class="panel-head"><h2>队列任务</h2><span class="muted">等待 {{ .QueueStats.Pending }} · 执行中 {{ .QueueStats.Reserved }} · 失败 {{ .QueueStats.Failed }}</span></header>
+      {{ if .Jobs }}
+      <ul class="simple-list">
+        {{ range .Jobs }}
+        <li><span><code>{{ .Name }}</code> <small class="muted">#{{ .ID }} · {{ .Queue }} · 第 {{ .Attempts }}/{{ .Max }} 次</small></span><span class="job-state">{{ .State }}</span></li>
+        {{ end }}
+      </ul>
+      {{ else }}
+      <p class="empty small">队列为空。定时文章到期后，调度进程会把发布任务派发到这里。</p>
+      {{ end }}
+    </section>
+  </div>
+</div>

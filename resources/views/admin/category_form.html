@@ -1,0 +1,30 @@
+{{ if .HasErrors }}<div class="alert alert-error" role="alert">保存失败，请检查下方标红的字段。</div>{{ end }}
+<form action="{{ .Action }}" method="post" class="form narrow-form panel">
+  <input type="hidden" name="csrf_token" value="{{ .CSRF }}">
+  <label class="field">
+    <span>名称 <em>*</em></span>
+    <input type="text" name="name" value="{{ .Form.Name }}" required maxlength="80" placeholder="例如：工程实践">
+    {{ if .Errors.name }}<small class="field-error">{{ .Errors.name }}</small>{{ end }}
+  </label>
+  <label class="field">
+    <span>Slug（URL 别名）</span>
+    <input type="text" name="slug" value="{{ .Form.Slug }}" placeholder="留空则由名称自动生成，例如 engineering">
+    <small class="field-hint">展示在分类归档地址 /category/&lt;slug&gt; 中。</small>
+    {{ if .Errors.slug }}<small class="field-error">{{ .Errors.slug }}</small>{{ end }}
+  </label>
+  <label class="field">
+    <span>描述</span>
+    <textarea name="description" rows="3" maxlength="500" placeholder="一句话介绍这个分类">{{ .Form.Description }}</textarea>
+    {{ if .Errors.description }}<small class="field-error">{{ .Errors.description }}</small>{{ end }}
+  </label>
+  <label class="field">
+    <span>排序值</span>
+    <input type="number" name="sort_order" value="{{ .Form.SortOrder }}" min="-100000" max="100000" step="1">
+    <small class="field-hint">数值越小越靠前。</small>
+    {{ if .Errors.sort_order }}<small class="field-error">{{ .Errors.sort_order }}</small>{{ end }}
+  </label>
+  <div class="form-actions">
+    <button type="submit" class="btn btn-primary">{{ if .Editing }}保存修改{{ else }}创建分类{{ end }}</button>
+    <a class="btn btn-ghost" href="/admin/categories">取消</a>
+  </div>
+</form>

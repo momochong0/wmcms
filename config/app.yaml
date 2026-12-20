@@ -1,0 +1,6 @@
+# 应用配置（由 bootstrap 与 webmango 在启动时读取）
+name: wmcms
+# 调试模式：为 true 时错误页展示详细原因，模板与视图不做缓存
+debug: ${APP_DEBUG:false}
+# 运行时目录（PID 文件、worker 日志等）
+runtime_path: ${RUNTIME_PATH:runtime}

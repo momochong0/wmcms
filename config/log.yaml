@@ -1,0 +1,10 @@
+# 应用日志配置
+level: ${LOG_LEVEL:info}
+dir: ${LOG_DIR:runtime/logs}
+file: app
+console: false
+# 这些前缀的请求不写访问日志（静态资源与健康检查）
+skip_prefixes:
+  - /static
+  - /media
+  - /api/v1/health

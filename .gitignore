@@ -1,0 +1,31 @@
+# 构建产物
+/wmcms
+/wmcms.exe
+*.exe
+*.test
+*.out
+
+# 环境与本地配置
+.env
+.env.*
+!.env.example
+
+# 运行时数据
+/runtime/
+/storage/*
+!/storage/.gitkeep
+
+# SQLite 文件（无论放在哪里）
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+*.db
+
+# 日志
+*.log
+
+# 编辑器 / 系统
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

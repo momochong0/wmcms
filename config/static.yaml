@@ -1,0 +1,6 @@
+# 静态文件：/static/* 直接由资源目录下的 resources/public/static 提供
+enable: true
+prefix: /static
+dir: resources/public/static
+max_age: 3600
+not_exists: ignore

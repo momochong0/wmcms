@@ -1,0 +1,9 @@
+<div class="container page-wrap">
+  <article class="article page">
+    <header class="article-head">
+      <h1>{{ .Page.Title }}</h1>
+      <p class="article-meta">最后更新于 {{ date .Page.UpdatedAt "2006-01-02" }}</p>
+    </header>
+    <div class="prose">{{ safeHTML .Page.Body }}</div>
+  </article>
+</div>

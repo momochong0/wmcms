@@ -1,0 +1,4 @@
+# 异常响应配置：/api 前缀的请求始终返回 JSON
+json_prefixes:
+  - /api
+title: 服务异常

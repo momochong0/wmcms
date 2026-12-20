@@ -1,0 +1,6 @@
+# 数据库与上传目录（wmcms 扩展配置）
+driver: sqlite
+path: ${DATABASE_PATH:storage/database.sqlite}
+uploads_path: ${UPLOADS_DIR:storage/uploads}
+# 单张图片上传上限（MB）
+media_max_mb: 5

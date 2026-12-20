@@ -1,0 +1,96 @@
+{{ if .IsHome }}
+<section class="hero">
+  <div class="container hero-inner">
+    <p class="hero-eyebrow">CMS · 内容管理</p>
+    <h1>{{ index .Site "site_title" }}</h1>
+    <p class="hero-tagline">{{ index .Site "site_tagline" }}</p>
+    <p class="hero-desc">{{ index .Site "site_description" }}</p>
+  </div>
+</section>
+{{ end }}
+<div class="container layout">
+  <section class="content">
+    {{ if .IsHome }}
+    <div class="section-head">
+      <h2>最新文章</h2>
+      <a href="/articles">查看全部 →</a>
+    </div>
+    {{ else }}
+    <header class="page-head">
+      <h1>{{ .Heading }}</h1>
+      {{ if .Subheading }}<p>{{ .Subheading }}</p>{{ end }}
+      {{ if eq .Mode "articles" }}
+      <div class="sort-tabs">
+        <a href="/articles" class="{{ if eq .Sort "newest" }}active{{ end }}">最新</a>
+        <a href="/articles?sort=popular" class="{{ if eq .Sort "popular" }}active{{ end }}">最热</a>
+        <a href="/articles?sort=oldest" class="{{ if eq .Sort "oldest" }}active{{ end }}">最早</a>
+      </div>
+      {{ end }}
+    </header>
+    {{ end }}
+
+    {{ if .Articles }}
+    <div class="article-cards">
+      {{ range .Articles }}
+      <article class="card">
+        {{ if .CoverImage }}
+        <a class="card-cover" href="/article/{{ .Slug }}"><img src="{{ .CoverImage }}" alt="{{ .Title }}" loading="lazy"></a>
+        {{ end }}
+        <div class="card-body">
+          <div class="card-meta">
+            {{ if .CategorySlug }}<a class="badge" href="/category/{{ .CategorySlug }}">{{ .CategoryName }}</a>{{ end }}
+            {{ if .PublishedAt }}<time datetime="{{ date .PublishedTime "2006-01-02" }}">{{ date .PublishedTime "2006-01-02" }}</time>{{ end }}
+            <span>{{ .Views }} 次阅读</span>
+          </div>
+          <h2 class="card-title"><a href="/article/{{ .Slug }}">{{ .Title }}</a></h2>
+          {{ if .Excerpt }}<p class="card-excerpt">{{ .Excerpt }}</p>{{ end }}
+          {{ if .Tags }}
+          <div class="card-tags">
+            {{ range .Tags }}<a href="/tag/{{ .Slug }}">#{{ .Name }}</a>{{ end }}
+          </div>
+          {{ end }}
+        </div>
+      </article>
+      {{ end }}
+    </div>
+    {{ else }}
+    <div class="empty">
+      <p>没有找到符合条件的文章。</p>
+      <p><a href="/">返回首页</a>，或换个关键词再试试。</p>
+    </div>
+    {{ end }}
+
+    {{ if .Pagination.Show }}
+    <nav class="pagination" aria-label="分页">
+      {{ if .Pagination.HasPrev }}<a href="{{ .Pagination.PrevURL }}" rel="prev">← 上一页</a>{{ else }}<span class="disabled">← 上一页</span>{{ end }}
+      {{ range .Pagination.Pages }}
+        {{ if .Ellipsis }}<span class="ellipsis">…</span>{{ else if .Current }}<span class="current" aria-current="page">{{ .Number }}</span>{{ else }}<a href="{{ .URL }}">{{ .Number }}</a>{{ end }}
+      {{ end }}
+      {{ if .Pagination.HasNext }}<a href="{{ .Pagination.NextURL }}" rel="next">下一页 →</a>{{ else }}<span class="disabled">下一页 →</span>{{ end }}
+    </nav>
+    {{ end }}
+  </section>
+
+  <aside class="sidebar">
+    <section class="widget">
+      <h3>分类</h3>
+      <ul class="cat-list">
+        {{ range .Categories }}
+        <li><a href="/category/{{ .Slug }}" class="{{ if eq $.ActiveCategory .Slug }}active{{ end }}"><span>{{ .Name }}</span><span class="count">{{ .ArticleCount }}</span></a></li>
+        {{ else }}<li class="muted">暂无分类</li>{{ end }}
+      </ul>
+    </section>
+    <section class="widget">
+      <h3>标签</h3>
+      <div class="tag-cloud">
+        {{ range .Tags }}<a href="/tag/{{ .Slug }}" class="{{ if eq $.ActiveTag .Slug }}active{{ end }}">#{{ .Name }}<small>{{ .ArticleCount }}</small></a>{{ else }}<span class="muted">暂无标签</span>{{ end }}
+      </div>
+    </section>
+    <section class="widget">
+      <h3>热门文章</h3>
+      <ol class="popular-list">
+        {{ range .Popular }}<li><a href="/article/{{ .Slug }}">{{ .Title }}</a><span class="muted">{{ .Views }} 次阅读</span></li>{{ else }}<li class="muted">暂无文章</li>{{ end }}
+      </ol>
+    </section>
+  </aside>
+</div>

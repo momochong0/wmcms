@@ -1,0 +1,49 @@
+<div class="container layout">
+  <main class="content">
+    <article class="article">
+      <header class="article-head">
+        <div class="card-meta">
+          {{ if .Article.CategorySlug }}<a class="badge" href="/category/{{ .Article.CategorySlug }}">{{ .Article.CategoryName }}</a>{{ end }}
+          {{ if .Article.PublishedAt }}<time datetime="{{ date .Article.PublishedTime "2006-01-02" }}">{{ date .Article.PublishedTime "2006-01-02" }}</time>{{ end }}
+          <span>{{ .Article.Views }} 次阅读</span>
+        </div>
+        <h1>{{ .Article.Title }}</h1>
+        {{ if .Article.AuthorName }}<p class="article-author">作者：{{ .Article.AuthorName }}</p>{{ end }}
+      </header>
+      {{ if .Article.CoverImage }}
+      <figure class="article-cover"><img src="{{ .Article.CoverImage }}" alt="{{ .Article.Title }}"></figure>
+      {{ end }}
+      {{ if .Article.Excerpt }}<p class="article-lead">{{ .Article.Excerpt }}</p>{{ end }}
+      <div class="prose">{{ safeHTML .Article.Body }}</div>
+      {{ if .Article.Tags }}
+      <footer class="article-tags">
+        {{ range .Article.Tags }}<a href="/tag/{{ .Slug }}">#{{ .Name }}</a>{{ end }}
+      </footer>
+      {{ end }}
+    </article>
+    <p class="back-link"><a href="/articles">← 返回文章列表</a></p>
+  </main>
+
+  <aside class="sidebar">
+    <section class="widget">
+      <h3>分类</h3>
+      <ul class="cat-list">
+        {{ range .Categories }}
+        <li><a href="/category/{{ .Slug }}"><span>{{ .Name }}</span><span class="count">{{ .ArticleCount }}</span></a></li>
+        {{ else }}<li class="muted">暂无分类</li>{{ end }}
+      </ul>
+    </section>
+    <section class="widget">
+      <h3>标签</h3>
+      <div class="tag-cloud">
+        {{ range .Tags }}<a href="/tag/{{ .Slug }}">#{{ .Name }}<small>{{ .ArticleCount }}</small></a>{{ else }}<span class="muted">暂无标签</span>{{ end }}
+      </div>
+    </section>
+    <section class="widget">
+      <h3>热门文章</h3>
+      <ol class="popular-list">
+        {{ range .Popular }}<li><a href="/article/{{ .Slug }}">{{ .Title }}</a><span class="muted">{{ .Views }} 次阅读</span></li>{{ else }}<li class="muted">暂无文章</li>{{ end }}
+      </ol>
+    </section>
+  </aside>
+</div>

@@ -1,0 +1,51 @@
+<div class="panel-grid media-grid">
+  <section class="panel upload-panel">
+    <h2 class="panel-title">上传图片</h2>
+    {{ if .HasErrors }}<div class="alert alert-error" role="alert">{{ if .Errors.file }}{{ .Errors.file }}{{ else }}上传失败，请重试。{{ end }}</div>{{ end }}
+    <form action="/admin/media" method="post" enctype="multipart/form-data" class="form">
+      <input type="hidden" name="csrf_token" value="{{ .CSRF }}">
+      <label class="field">
+        <span>选择图片文件</span>
+        <input type="file" name="file" accept="image/jpeg,image/png,image/gif,image/webp" required>
+        <small class="field-hint">支持 JPG、PNG、GIF、WebP，单张不超过 {{ .MaxMB }} MB；文件名由服务端随机生成。</small>
+      </label>
+      <button type="submit" class="btn btn-primary">上传到媒体库</button>
+    </form>
+  </section>
+  <section class="panel media-tips">
+    <h2 class="panel-title">使用说明</h2>
+    <ul class="tips">
+      <li>上传后的图片可通过 <code>/media/&lt;文件名&gt;</code> 访问，适合作为文章封面。</li>
+      <li>在文章编辑页的「封面图」下拉框中可以直接选择这里的图片。</li>
+      <li>删除图片会同时删除磁盘文件，正在使用该封面的文章会保留原地址但图片将无法访问。</li>
+      <li>文件保存在 <code>storage/uploads</code> 目录（可通过 <code>UPLOADS_DIR</code> 修改）。</li>
+    </ul>
+  </section>
+</div>
+
+<section class="panel">
+  <header class="panel-head"><h2>已上传的图片</h2><span class="muted">共 {{ len .MediaList }} 张</span></header>
+  {{ if .MediaList }}
+  <div class="media-list">
+    {{ range .MediaList }}
+    <figure class="media-item">
+      <a class="media-thumb" href="{{ .URL }}" target="_blank" rel="noopener"><img src="{{ .URL }}" alt="{{ .OriginalName }}" loading="lazy"></a>
+      <figcaption>
+        <strong class="media-name" title="{{ .OriginalName }}">{{ .OriginalName }}</strong>
+        <span class="muted">{{ .SizeKB }} · {{ date .CreatedAt "2006-01-02 15:04" }}</span>
+        <code class="media-url">{{ .URL }}</code>
+        <div class="media-actions">
+          <button type="button" class="btn btn-small js-copy" data-copy="{{ .URL }}">复制地址</button>
+          <form action="/admin/media/{{ .ID }}/delete" method="post" class="inline-form" data-confirm="确定删除图片「{{ .OriginalName }}」吗？磁盘文件也会被删除。">
+            <input type="hidden" name="csrf_token" value="{{ $.CSRF }}">
+            <button type="submit" class="link-btn danger">删除</button>
+          </form>
+        </div>
+      </figcaption>
+    </figure>
+    {{ end }}
+  </div>
+  {{ else }}
+  <p class="empty small">媒体库还是空的，先上传第一张图片吧。</p>
+  {{ end }}
+</section>

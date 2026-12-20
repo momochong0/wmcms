@@ -1,0 +1,26 @@
+# 全局中间件（按顺序执行，越靠前越外层）
+# security_headers 由 middleware 包在 init() 中注册别名
+global:
+  - security_headers
+  - static
+  - cors
+  - access_log
+  - body_limit
+# CORS 参数（可选，未写时使用框架默认值）
+cors:
+  allow_origins:
+    - "*"
+  allow_methods:
+    - GET
+    - POST
+    - PUT
+    - PATCH
+    - DELETE
+    - OPTIONS
+  allow_headers:
+    - Origin
+    - Content-Type
+    - Accept
+    - X-Requested-With
+    - X-CSRF-Token
+  max_age: 86400

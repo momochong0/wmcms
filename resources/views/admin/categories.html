@@ -1,0 +1,37 @@
+<div class="toolbar">
+  <p class="muted">分类用于归档文章；删除分类不会删除文章，文章会变为「未分类」。</p>
+  <a class="btn btn-primary" href="/admin/categories/create">新建分类</a>
+</div>
+
+<section class="panel">
+  {{ if .Categories }}
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th>名称</th><th>Slug</th><th>描述</th><th class="num">排序</th><th class="num">文章数</th><th class="actions-col">操作</th></tr></thead>
+      <tbody>
+        {{ range .Categories }}
+        <tr>
+          <td><a class="row-title" href="/admin/categories/{{ .ID }}/edit">{{ .Name }}</a></td>
+          <td><code>{{ .Slug }}</code></td>
+          <td class="desc-cell">{{ if .Description }}{{ .Description }}{{ else }}<span class="muted">—</span>{{ end }}</td>
+          <td class="num">{{ .SortOrder }}</td>
+          <td class="num">{{ .ArticleCount }}</td>
+          <td class="actions">
+            <a href="/admin/categories/{{ .ID }}/edit">编辑</a>
+            <form action="/admin/categories/{{ .ID }}/delete" method="post" class="inline-form" data-confirm="确定删除分类「{{ .Name }}」吗？">
+              <input type="hidden" name="csrf_token" value="{{ $.CSRF }}">
+              <button type="submit" class="link-btn danger">删除</button>
+            </form>
+          </td>
+        </tr>
+        {{ end }}
+      </tbody>
+    </table>
+  </div>
+  {{ else }}
+  <div class="empty">
+    <p>还没有分类。</p>
+    <p><a class="btn btn-primary" href="/admin/categories/create">新建第一个分类</a></p>
+  </div>
+  {{ end }}
+</section>

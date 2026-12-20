@@ -1,0 +1,81 @@
+{{ if .HasErrors }}<div class="alert alert-error" role="alert">保存失败，请检查下方标红的字段。</div>{{ end }}
+<form action="{{ .Action }}" method="post" class="form article-form">
+  <input type="hidden" name="csrf_token" value="{{ .CSRF }}">
+  <div class="form-layout">
+    <div class="form-main panel">
+      <label class="field">
+        <span>标题 <em>*</em></span>
+        <input type="text" name="title" value="{{ .Form.Title }}" required maxlength="200" placeholder="输入文章标题">
+        {{ if .Errors.title }}<small class="field-error">{{ .Errors.title }}</small>{{ end }}
+      </label>
+      <label class="field">
+        <span>Slug（URL 别名）</span>
+        <input type="text" name="slug" value="{{ .Form.Slug }}" placeholder="留空则由标题自动生成，例如 hello-world">
+        {{ if .Errors.slug }}<small class="field-error">{{ .Errors.slug }}</small>{{ end }}
+      </label>
+      <label class="field">
+        <span>摘要</span>
+        <textarea name="excerpt" rows="2" maxlength="500" placeholder="留空则自动从正文提取">{{ .Form.Excerpt }}</textarea>
+        {{ if .Errors.excerpt }}<small class="field-error">{{ .Errors.excerpt }}</small>{{ end }}
+      </label>
+      <label class="field">
+        <span>正文（支持 HTML）</span>
+        <textarea name="body" rows="18" class="code" placeholder="<p>正文内容…</p>">{{ .Form.Body }}</textarea>
+        {{ if .Errors.body }}<small class="field-error">{{ .Errors.body }}</small>{{ end }}
+      </label>
+    </div>
+    <aside class="form-side">
+      <section class="panel">
+        <h2 class="panel-title">发布</h2>
+        <label class="field">
+          <span>状态</span>
+          <select name="status">
+            {{ range .Statuses }}<option value="{{ .Value }}" {{ if eq $.Form.Status .Value }}selected{{ end }}>{{ .Label }}</option>{{ end }}
+          </select>
+          {{ if .Errors.status }}<small class="field-error">{{ .Errors.status }}</small>{{ end }}
+        </label>
+        <label class="field">
+          <span>发布时间</span>
+          <input type="datetime-local" name="published_at" value="{{ .Form.PublishedAt }}">
+          <small class="field-hint">「定时发布」必须填写未来时间；「已发布」留空表示立即发布。</small>
+          {{ if .Errors.published_at }}<small class="field-error">{{ .Errors.published_at }}</small>{{ end }}
+        </label>
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary">{{ if .Editing }}保存修改{{ else }}创建文章{{ end }}</button>
+          <a class="btn btn-ghost" href="/admin/articles">取消</a>
+        </div>
+        {{ if and .Editing .ArticleSlug }}<p class="field-hint"><a href="/article/{{ .ArticleSlug }}" target="_blank" rel="noopener">在前台查看文章 ↗</a></p>{{ end }}
+      </section>
+      <section class="panel">
+        <h2 class="panel-title">分类与标签</h2>
+        <label class="field">
+          <span>分类</span>
+          <select name="category_id">
+            <option value="">未分类</option>
+            {{ range .Categories }}<option value="{{ .ID }}" {{ if eq $.Form.CategoryID (printf "%d" .ID) }}selected{{ end }}>{{ .Name }}</option>{{ end }}
+          </select>
+          {{ if .Errors.category_id }}<small class="field-error">{{ .Errors.category_id }}</small>{{ end }}
+        </label>
+        <label class="field">
+          <span>标签</span>
+          <input type="text" name="tags" value="{{ .Form.Tags }}" placeholder="用逗号分隔，例如：Go, webmango, 教程">
+          <small class="field-hint">保存时会自动创建不存在的标签。</small>
+          {{ if .Errors.tags }}<small class="field-error">{{ .Errors.tags }}</small>{{ end }}
+        </label>
+      </section>
+      <section class="panel">
+        <h2 class="panel-title">封面图</h2>
+        <label class="field">
+          <span>封面图片</span>
+          <select name="cover_image">
+            <option value="">不使用封面</option>
+            {{ range .MediaList }}<option value="{{ .URL }}" {{ if eq $.Form.CoverImage .URL }}selected{{ end }}>{{ .OriginalName }}（{{ .SizeKB }}）</option>{{ end }}
+          </select>
+          <small class="field-hint">从媒体库选择；需要新图片请先到 <a href="/admin/media">媒体库</a> 上传。</small>
+          {{ if .Errors.cover_image }}<small class="field-error">{{ .Errors.cover_image }}</small>{{ end }}
+        </label>
+        {{ if .Form.CoverImage }}<img class="cover-preview" src="{{ .Form.CoverImage }}" alt="封面预览">{{ end }}
+      </section>
+    </aside>
+  </div>
+</form>

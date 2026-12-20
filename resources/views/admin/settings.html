@@ -1,0 +1,70 @@
+{{ if .HasErrors }}<div class="alert alert-error" role="alert">保存失败，请检查下方标红的字段。</div>{{ end }}
+<form action="/admin/settings" method="post" class="form settings-form">
+  <input type="hidden" name="csrf_token" value="{{ .CSRF }}">
+  <section class="panel">
+    <h2 class="panel-title">基本信息</h2>
+    <label class="field">
+      <span>站点标题 <em>*</em></span>
+      <input type="text" name="site_title" value="{{ index .Values "site_title" }}" required maxlength="80">
+      {{ if .Errors.site_title }}<small class="field-error">{{ .Errors.site_title }}</small>{{ end }}
+    </label>
+    <label class="field">
+      <span>站点副标题</span>
+      <input type="text" name="site_tagline" value="{{ index .Values "site_tagline" }}" maxlength="160">
+      {{ if .Errors.site_tagline }}<small class="field-error">{{ .Errors.site_tagline }}</small>{{ end }}
+    </label>
+    <label class="field">
+      <span>站点描述（用于 SEO 描述）</span>
+      <textarea name="site_description" rows="3" maxlength="300">{{ index .Values "site_description" }}</textarea>
+      {{ if .Errors.site_description }}<small class="field-error">{{ .Errors.site_description }}</small>{{ end }}
+    </label>
+    <label class="field">
+      <span>SEO 关键词</span>
+      <input type="text" name="site_keywords" value="{{ index .Values "site_keywords" }}" maxlength="200" placeholder="用英文逗号分隔">
+      {{ if .Errors.site_keywords }}<small class="field-error">{{ .Errors.site_keywords }}</small>{{ end }}
+    </label>
+  </section>
+
+  <section class="panel">
+    <h2 class="panel-title">内容与展示</h2>
+    <div class="field-row">
+      <label class="field">
+        <span>默认作者名</span>
+        <input type="text" name="default_author" value="{{ index .Values "default_author" }}" maxlength="60">
+        {{ if .Errors.default_author }}<small class="field-error">{{ .Errors.default_author }}</small>{{ end }}
+      </label>
+      <label class="field">
+        <span>每页文章数</span>
+        <input type="number" name="posts_per_page" value="{{ index .Values "posts_per_page" }}" min="1" max="50" step="1" required>
+        <small class="field-hint">前台首页与列表每页展示的文章数量（1–50）。</small>
+        {{ if .Errors.posts_per_page }}<small class="field-error">{{ .Errors.posts_per_page }}</small>{{ end }}
+      </label>
+    </div>
+    <label class="field">
+      <span>页脚文案</span>
+      <textarea name="footer_text" rows="2" maxlength="300">{{ index .Values "footer_text" }}</textarea>
+      {{ if .Errors.footer_text }}<small class="field-error">{{ .Errors.footer_text }}</small>{{ end }}
+    </label>
+  </section>
+
+  <section class="panel">
+    <h2 class="panel-title">联系方式与备案</h2>
+    <div class="field-row">
+      <label class="field">
+        <span>联系邮箱</span>
+        <input type="email" name="contact_email" value="{{ index .Values "contact_email" }}" maxlength="120" placeholder="hello@example.com">
+        {{ if .Errors.contact_email }}<small class="field-error">{{ .Errors.contact_email }}</small>{{ end }}
+      </label>
+      <label class="field">
+        <span>ICP 备案号</span>
+        <input type="text" name="icp_record" value="{{ index .Values "icp_record" }}" maxlength="100" placeholder="例如：京ICP备00000000号">
+        {{ if .Errors.icp_record }}<small class="field-error">{{ .Errors.icp_record }}</small>{{ end }}
+      </label>
+    </div>
+  </section>
+
+  <div class="form-actions">
+    <button type="submit" class="btn btn-primary">保存设置</button>
+    <a class="btn btn-ghost" href="/admin">返回仪表盘</a>
+  </div>
+</form>

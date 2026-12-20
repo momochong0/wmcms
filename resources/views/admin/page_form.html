@@ -1,0 +1,49 @@
+{{ if .HasErrors }}<div class="alert alert-error" role="alert">保存失败，请检查下方标红的字段。</div>{{ end }}
+<form action="{{ .Action }}" method="post" class="form article-form">
+  <input type="hidden" name="csrf_token" value="{{ .CSRF }}">
+  <div class="form-layout">
+    <div class="form-main panel">
+      <label class="field">
+        <span>标题 <em>*</em></span>
+        <input type="text" name="title" value="{{ .Form.Title }}" required maxlength="200" placeholder="例如：关于本站">
+        {{ if .Errors.title }}<small class="field-error">{{ .Errors.title }}</small>{{ end }}
+      </label>
+      <label class="field">
+        <span>Slug（URL 别名）</span>
+        <input type="text" name="slug" value="{{ .Form.Slug }}" placeholder="留空则由标题自动生成，例如 about">
+        {{ if .Errors.slug }}<small class="field-error">{{ .Errors.slug }}</small>{{ end }}
+      </label>
+      <label class="field">
+        <span>正文（支持 HTML）</span>
+        <textarea name="body" rows="18" class="code" placeholder="<p>页面内容…</p>">{{ .Form.Body }}</textarea>
+        {{ if .Errors.body }}<small class="field-error">{{ .Errors.body }}</small>{{ end }}
+      </label>
+    </div>
+    <aside class="form-side">
+      <section class="panel">
+        <h2 class="panel-title">发布</h2>
+        <label class="field">
+          <span>状态</span>
+          <select name="status">
+            {{ range .Statuses }}<option value="{{ .Value }}" {{ if eq $.Form.Status .Value }}selected{{ end }}>{{ .Label }}</option>{{ end }}
+          </select>
+          {{ if .Errors.status }}<small class="field-error">{{ .Errors.status }}</small>{{ end }}
+        </label>
+        <label class="check-field">
+          <input type="checkbox" name="show_in_nav" value="1" {{ if eq .Form.ShowInNav "1" }}checked{{ end }}>
+          <span>显示在导航栏</span>
+        </label>
+        <label class="field">
+          <span>排序值</span>
+          <input type="number" name="sort_order" value="{{ .Form.SortOrder }}" min="-100000" max="100000" step="1">
+          <small class="field-hint">数值越小越靠前。</small>
+          {{ if .Errors.sort_order }}<small class="field-error">{{ .Errors.sort_order }}</small>{{ end }}
+        </label>
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary">{{ if .Editing }}保存修改{{ else }}创建页面{{ end }}</button>
+          <a class="btn btn-ghost" href="/admin/pages">取消</a>
+        </div>
+      </section>
+    </aside>
+  </div>
+</form>
