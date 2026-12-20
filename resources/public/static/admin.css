@@ -237,3 +237,21 @@ code { font-family: var(--mono); font-size: .88em; background: #eef2f6; padding:
   .field-row { grid-template-columns: minmax(0, 1fr); }
   .table-wrap { margin: 0 -16px; padding: 0 16px; }
 }
+
+/* 平台增强：通知中心、实时动态与导航角标 */
+.nav-badge { display: inline-block; min-width: 18px; padding: 0 5px; margin-left: 4px; border-radius: 999px; background: #f04438; color: #fff; font-size: .72rem; line-height: 18px; text-align: center; }
+.toolbar-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.notification-list { list-style: none; margin: 0; padding: 0; }
+.notification-item { padding: 14px 16px; border-bottom: 1px solid var(--border); }
+.notification-item:last-child { border-bottom: 0; }
+.notification-item.unread { background: #f5f9ff; }
+.notification-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.notification-head time { margin-left: auto; font-size: .82rem; }
+.notification-body { margin: 8px 0 6px; color: #475467; font-size: .92rem; }
+.notification-actions { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; font-size: .88rem; }
+.status-info { background: #eff8ff; color: #175cd3; }
+.status-success { background: #ecfdf3; color: var(--success); }
+.status-warning { background: #fffaeb; color: var(--warning); }
+.status-error { background: #fef3f2; color: #b42318; }
+.realtime-item { display: flex; align-items: baseline; gap: 4px; }
+.realtime-item time { margin-left: auto; color: #667085; font-size: .78rem; white-space: nowrap; }

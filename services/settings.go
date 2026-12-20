@@ -8,7 +8,11 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"github.com/momochong0/wmcms/cache"
 )
+
+const settingsCacheKey = "settings:all"
 
 // DefaultSettings 是站点设置的默认值；数据库中没有记录时使用这些值。
 var DefaultSettings = map[string]string{
@@ -16,7 +20,7 @@ var DefaultSettings = map[string]string{
 	"site_tagline":     "用 Go 与 webmango 驱动的内容管理系统",
 	"site_description": "基于 webmango 的轻量级内容管理系统，支持文章、分类、标签、页面、媒体库与定时发布。",
 	"site_keywords":    "wmcms,webmango,Go,CMS",
-	"footer_text":      "© 2026 wmcms. 由 webmango 驱动。",
+	"footer_text":      "© 2026 wmcms。由 webmango 驱动。",
 	"contact_email":    "",
 	"icp_record":       "",
 	"default_author":   "编辑部",
@@ -29,13 +33,17 @@ var SettingKeys = []string{
 	"footer_text", "contact_email", "icp_record", "default_author", "posts_per_page",
 }
 
-// Settings 提供站点设置的读取与保存。
+// Settings 提供站点设置的读取与保存；可接入缓存管理器减少每次请求的数据库查询。
 type Settings struct {
-	db *sql.DB
+	db    *sql.DB
+	cache *cache.Manager
 }
 
 // NewSettings 创建设置服务。
 func NewSettings(db *sql.DB) *Settings { return &Settings{db: db} }
+
+// SetCache 为设置服务挂载缓存管理器（传入 nil 关闭缓存）。
+func (s *Settings) SetCache(c *cache.Manager) { s.cache = c }
 
 func isSettingKey(key string) bool {
 	for _, k := range SettingKeys {
@@ -46,8 +54,14 @@ func isSettingKey(key string) bool {
 	return false
 }
 
-// All 返回合并默认值后的全部设置。
+// All 返回合并默认值后的全部设置（优先读取缓存）。
 func (s *Settings) All(ctx context.Context) (map[string]string, error) {
+	if s.cache != nil {
+		var cached map[string]string
+		if ok, err := s.cache.Get(ctx, settingsCacheKey, &cached); err == nil && ok && len(cached) > 0 {
+			return cached, nil
+		}
+	}
 	out := make(map[string]string, len(DefaultSettings))
 	for k, v := range DefaultSettings {
 		out[k] = v
@@ -66,13 +80,26 @@ func (s *Settings) All(ctx context.Context) (map[string]string, error) {
 			out[k] = v
 		}
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	if s.cache != nil {
+		_ = s.cache.Set(ctx, settingsCacheKey, out)
+	}
+	return out, nil
 }
 
 // Get 读取单项设置，不存在时返回默认值。
 func (s *Settings) Get(ctx context.Context, key string) (string, error) {
 	if !isSettingKey(key) {
 		return "", nil
+	}
+	if s.cache != nil {
+		all, err := s.All(ctx)
+		if err != nil {
+			return "", err
+		}
+		return all[key], nil
 	}
 	var v string
 	err := s.db.QueryRowContext(ctx, `SELECT value FROM settings WHERE "key" = ?`, key).Scan(&v)
@@ -141,7 +168,7 @@ func validateSetting(key, value string) string {
 	return ""
 }
 
-// SetMany 校验并保存多项设置（仅允许 SettingKeys 中的键）。
+// SetMany 校验并保存多项设置（仅允许 SettingKeys 中的键），保存后失效设置缓存。
 func (s *Settings) SetMany(ctx context.Context, values map[string]string) error {
 	errs := ValidationErrors{}
 	keys := make([]string, 0, len(values))
@@ -173,5 +200,11 @@ func (s *Settings) SetMany(ctx context.Context, values map[string]string) error 
 			return err
 		}
 	}
-	return tx.Commit()
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	if s.cache != nil {
+		_, _ = s.cache.Forget(ctx, settingsCacheKey)
+	}
+	return nil
 }

@@ -9,6 +9,8 @@ import (
 	"github.com/momochong0/wmcms/handlers/admin"
 	"github.com/momochong0/wmcms/handlers/api"
 	"github.com/momochong0/wmcms/handlers/site"
+	"github.com/momochong0/wmcms/middleware"
+	"github.com/momochong0/wmcms/realtime"
 	"github.com/momochong0/wmcms/services"
 )
 
@@ -18,10 +20,17 @@ func Register(r *webman.Router) {
 	apiH := webman.MustResolve[*api.Handler]()
 	adminH := webman.MustResolve[*admin.Handler]()
 	authSvc := webman.MustResolve[*services.Auth]()
+	realtimeH := webman.MustResolve[*realtime.Handler]()
+	authDeps := middleware.AuthDeps{
+		Auth:     authSvc,
+		Remember: webman.MustResolve[*services.Remember](),
+		Sessions: webman.MustResolve[*services.Sessions](),
+		Audit:    webman.MustResolve[*services.Audit](),
+	}
 
-	registerWeb(r, siteH)
-	registerAPI(r, apiH)
-	registerAdmin(r, adminH, authSvc)
+	registerWeb(r, siteH, realtimeH, authDeps)
+	registerAPI(r, apiH, realtimeH)
+	registerAdmin(r, adminH, authDeps, realtimeH)
 
 	// 兜底 404：/api 前缀由框架渲染 JSON，/admin 使用框架错误页，其余路径使用站点风格 404 页面。
 	r.Fallback(func(c *webman.Context) error {

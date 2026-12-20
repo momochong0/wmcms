@@ -1,0 +1,43 @@
+<div class="toolbar">
+  <div class="tabs">
+    <a href="/admin/sessions" class="active">活跃会话 <span>{{ .ActiveCount }}</span></a>
+  </div>
+  <span class="muted">当前共有 {{ .ActiveCount }} 个活跃登录会话；强制下线后该设备需重新登录。</span>
+</div>
+
+<section class="panel">
+  {{ if .Sessions }}
+  <div class="table-wrap">
+    <table class="table">
+      <thead>
+        <tr>
+          {{ if .IsAdmin }}<th>用户</th>{{ end }}
+          <th>IP 地址</th><th>设备 / 浏览器</th><th>记住我</th><th>最近活动</th><th>登录时间</th><th class="actions-col">操作</th>
+        </tr>
+      </thead>
+      <tbody>
+        {{ range .Sessions }}
+        <tr>
+          {{ if $.IsAdmin }}<td>{{ if .UserName }}{{ .UserName }}{{ else }}#{{ .Session.UserID }}{{ end }}<div class="row-sub">{{ .UserEmail }}</div></td>{{ end }}
+          <td><code>{{ if .Session.IP }}{{ .Session.IP }}{{ else }}—{{ end }}</code></td>
+          <td><span class="row-sub">{{ if .Session.UserAgent }}{{ .Session.UserAgent }}{{ else }}未知客户端{{ end }}</span></td>
+          <td>{{ if .Session.Remember }}<span class="status status-success">是</span>{{ else }}<span class="muted">否</span>{{ end }}</td>
+          <td>{{ date .Session.LastActivityAt "2006-01-02 15:04:05" }}</td>
+          <td>{{ date .Session.CreatedAt "2006-01-02 15:04:05" }}</td>
+          <td class="actions">
+            {{ if .Current }}<span class="status status-published">当前设备</span>{{ else }}
+            <form action="/admin/sessions/{{ .Session.ID }}/revoke" method="post" class="inline-form" data-confirm="确定强制下线该设备的登录会话吗？">
+              <input type="hidden" name="csrf_token" value="{{ $.CSRF }}">
+              <button type="submit" class="link-btn danger">强制下线</button>
+            </form>
+            {{ end }}
+          </td>
+        </tr>
+        {{ end }}
+      </tbody>
+    </table>
+  </div>
+  {{ else }}
+  <div class="empty"><p>当前没有活跃的登录会话。</p></div>
+  {{ end }}
+</section>

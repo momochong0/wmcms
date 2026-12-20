@@ -216,7 +216,7 @@ func TestPublicAPIV1(t *testing.T) {
 	}
 	h := decodeJSON(t, health)
 	data, _ := h["data"].(map[string]any)
-	if data["status"] != "ok" || data["service"] != "wmcms" || data["database"] != "ok" || data["version"] != "1.0.0" {
+	if data["status"] != "ok" || data["service"] != "wmcms" || data["database"] != "ok" || data["version"] != "1.1.0" {
 		t.Errorf("health 响应异常: %v", h)
 	}
 

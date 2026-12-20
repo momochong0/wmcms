@@ -3,7 +3,10 @@
     <a href="/admin/articles" class="{{ if eq .Filter.Status "" }}active{{ end }}">全部 <span>{{ .TotalCount }}</span></a>
     {{ range .Statuses }}<a href="/admin/articles?status={{ .Value }}" class="{{ if eq $.Filter.Status .Value }}active{{ end }}">{{ .Label }} <span>{{ index $.Counts .Value }}</span></a>{{ end }}
   </div>
-  <a class="btn btn-primary" href="/admin/articles/create">新建文章</a>
+  <div class="toolbar-actions">
+    <a class="btn" href="/admin/articles/trash">回收站</a>
+    <a class="btn btn-primary" href="/admin/articles/create">新建文章</a>
+  </div>
 </div>
 
 <form class="filter-bar" action="/admin/articles" method="get">
@@ -39,9 +42,9 @@
           <td class="actions">
             <a href="/admin/articles/{{ .ID }}/edit">编辑</a>
             {{ if and (eq .Status "published") .Slug }}<a href="/article/{{ .Slug }}" target="_blank" rel="noopener">查看</a>{{ end }}
-            <form action="/admin/articles/{{ .ID }}/delete" method="post" class="inline-form" data-confirm="确定删除文章「{{ .Title }}」吗？此操作不可撤销。">
+            <form action="/admin/articles/{{ .ID }}/delete" method="post" class="inline-form" data-confirm="确定将文章「{{ .Title }}」移入回收站吗？">
               <input type="hidden" name="csrf_token" value="{{ $.CSRF }}">
-              <button type="submit" class="link-btn danger">删除</button>
+              <button type="submit" class="link-btn danger">移入回收站</button>
             </form>
           </td>
         </tr>

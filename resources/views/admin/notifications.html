@@ -1,0 +1,55 @@
+<div class="toolbar">
+  <div class="tabs">
+    <a href="/admin/notifications" class="{{ if not .UnreadOnly }}active{{ end }}">全部通知</a>
+    <a href="/admin/notifications?filter=unread" class="{{ if .UnreadOnly }}active{{ end }}">未读 <span>{{ .UnreadCount }}</span></a>
+  </div>
+  {{ if .UnreadCount }}
+  <form action="/admin/notifications/read-all" method="post" class="inline-form">
+    <input type="hidden" name="csrf_token" value="{{ .CSRF }}">
+    <button type="submit" class="btn">全部标为已读</button>
+  </form>
+  {{ end }}
+</div>
+
+<section class="panel">
+  {{ if .Notifications }}
+  <ul class="notification-list">
+    {{ range .Notifications }}
+    <li class="notification-item{{ if .Unread }} unread{{ end }}">
+      <div class="notification-head">
+        <strong>{{ .Title }}</strong>
+        <span class="status status-{{ .Type }}">{{ .TypeLabel }}</span>
+        <time class="muted">{{ date .CreatedAt "2006-01-02 15:04" }}</time>
+      </div>
+      {{ if .Body }}<p class="notification-body">{{ .Body }}</p>{{ end }}
+      <div class="notification-actions">
+        {{ if .URL }}<a href="{{ .URL }}">查看详情</a>{{ end }}
+        {{ if .Unread }}
+        <form action="/admin/notifications/{{ .ID }}/read" method="post" class="inline-form">
+          <input type="hidden" name="csrf_token" value="{{ $.CSRF }}">
+          <button type="submit" class="link-btn">标为已读</button>
+        </form>
+        {{ end }}
+        <form action="/admin/notifications/{{ .ID }}/delete" method="post" class="inline-form" data-confirm="确定删除这条通知吗？">
+          <input type="hidden" name="csrf_token" value="{{ $.CSRF }}">
+          <button type="submit" class="link-btn danger">删除</button>
+        </form>
+      </div>
+    </li>
+    {{ end }}
+  </ul>
+  {{ else }}
+  <div class="empty"><p>{{ if .UnreadOnly }}没有未读通知。{{ else }}暂时没有站内通知。{{ end }}</p></div>
+  {{ end }}
+</section>
+
+{{ if .Pagination.Show }}
+<nav class="pagination" aria-label="分页">
+  {{ if .Pagination.HasPrev }}<a href="{{ .Pagination.PrevURL }}" rel="prev">← 上一页</a>{{ else }}<span class="disabled">← 上一页</span>{{ end }}
+  {{ range .Pagination.Pages }}
+    {{ if .Ellipsis }}<span class="ellipsis">…</span>{{ else if .Current }}<span class="current" aria-current="page">{{ .Number }}</span>{{ else }}<a href="{{ .URL }}">{{ .Number }}</a>{{ end }}
+  {{ end }}
+  {{ if .Pagination.HasNext }}<a href="{{ .Pagination.NextURL }}" rel="next">下一页 →</a>{{ else }}<span class="disabled">下一页 →</span>{{ end }}
+  <span class="page-info">共 {{ .Pagination.Total }} 条</span>
+</nav>
+{{ end }}

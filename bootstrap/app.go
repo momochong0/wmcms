@@ -1,9 +1,9 @@
-// Package bootstrap 负责 wmcms 的应用装配：定位应用根目录、加载 .env、
-// 打开数据库、构建服务并注册到 webmango 容器，同时把路由注册函数交给框架。
 package bootstrap
 
 import (
+	"database/sql"
 	"fmt"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -11,6 +11,7 @@ import (
 
 	"github.com/momochong0/webmango/go/webman"
 
+	"github.com/momochong0/wmcms/cache"
 	"github.com/momochong0/wmcms/database"
 	"github.com/momochong0/wmcms/handlers/admin"
 	"github.com/momochong0/wmcms/handlers/api"
@@ -18,6 +19,8 @@ import (
 	"github.com/momochong0/wmcms/handlers/site"
 	"github.com/momochong0/wmcms/jobs"
 	"github.com/momochong0/wmcms/listeners"
+	"github.com/momochong0/wmcms/middleware"
+	"github.com/momochong0/wmcms/realtime"
 	"github.com/momochong0/wmcms/resources"
 	"github.com/momochong0/wmcms/routes"
 	"github.com/momochong0/wmcms/schedule"
@@ -27,7 +30,7 @@ import (
 // 应用名称与版本号（同时用于 CLI version 与 /api/v1/health）。
 const (
 	AppName = "wmcms"
-	Version = "1.0.0"
+	Version = "1.1.0"
 )
 
 // BasePath 定位应用根目录（包含 config/app.yaml 的目录）：
@@ -81,6 +84,18 @@ func OptionsAt(basePath string) webman.Options {
 	}
 }
 
+// sameSiteFromConfig 解析 same_site 配置（lax | strict | none）。
+func sameSiteFromConfig(raw string) http.SameSite {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case "strict":
+		return http.SameSiteStrictMode
+	case "none":
+		return http.SameSiteNoneMode
+	default:
+		return http.SameSiteLaxMode
+	}
+}
+
 // Setup 由 webmango 在构建应用时调用（HTTP worker 与自定义进程各执行一次）。
 // 它只负责装配依赖，不会自动执行数据库迁移；首次使用请先运行 `wmcms install` 或 `wmcms migrate`。
 func Setup(rt *webman.Runtime) error {
@@ -101,7 +116,14 @@ func Setup(rt *webman.Runtime) error {
 		return err
 	}
 
-	// 3. 业务服务。
+	// 3. 缓存管理器（memory | file | database）。
+	cacheMgr, err := newCacheManager(db, base, cfg)
+	if err != nil {
+		return err
+	}
+	webman.Set(cacheMgr)
+
+	// 4. 业务服务。
 	ev := app.Events()
 	authSvc := services.NewAuth(db)
 	articles := services.NewArticles(db, ev, logger)
@@ -109,6 +131,32 @@ func Setup(rt *webman.Runtime) error {
 	tags := services.NewTags(db)
 	pages := services.NewPages(db)
 	settings := services.NewSettings(db)
+	settings.SetCache(cacheMgr)
+
+	audit := services.NewAudit(db)
+	notifications := services.NewNotifications(db, ev)
+
+	rememberDays := cfg.Int("session.remember_days", 30)
+	if rememberDays < 1 {
+		rememberDays = 30
+	}
+	remember := services.NewRemember(db, time.Duration(rememberDays)*24*time.Hour)
+	remember.SetCookieConfig(services.CookieConfig{
+		Name:     cfg.String("session.remember_cookie", "wmcms_remember"),
+		Path:     cfg.String("session.cookie_path", "/"),
+		Secure:   cfg.Bool("session.secure", false),
+		SameSite: sameSiteFromConfig(cfg.String("session.same_site", "lax")),
+	})
+
+	sessionTTL := time.Duration(cfg.Int("session.lifetime", 7200)) * time.Second
+	sessions := services.NewSessions(db, sessionTTL)
+
+	authOpts := middleware.AuthOptions{
+		RememberCookie: remember.CookieConfig().Name,
+		Secure:         remember.CookieConfig().Secure,
+		SameSite:       remember.CookieConfig().SameSite,
+		CookiePath:     remember.CookieConfig().Path,
+	}
 
 	uploadsDir := database.ResolvePath(base, cfg.String("database.uploads_path", "storage/uploads"))
 	media := services.NewMedia(db, uploadsDir, cfg.Int("database.media_max_mb", 5))
@@ -117,18 +165,21 @@ func Setup(rt *webman.Runtime) error {
 		Name:        cfg.String("queue.name", "default"),
 		MaxAttempts: cfg.Int("queue.max_attempts", 3),
 		RetryDelay:  time.Duration(cfg.Int("queue.retry_delay_seconds", 10)) * time.Second,
+		MaxBackoff:  time.Duration(cfg.Int("queue.max_backoff_seconds", 3600)) * time.Second,
 	})
 
-	// 4. 队列任务处理器、事件监听器与定时任务内核。
+	// 5. 队列任务处理器、实时通道、事件监听器与定时任务内核。
 	jobs.RegisterAll(queue, articles)
-	listeners.Register(ev, logger)
+	hub := realtime.NewHub()
+	realtimeHandler := realtime.NewHandler(hub)
+	listeners.Register(ev, logger, hub)
 	pruneDays := cfg.Int("queue.prune_after_days", 7)
 	if pruneDays < 1 {
 		pruneDays = 7
 	}
 	kernel := schedule.New(articles, queue, time.Duration(pruneDays)*24*time.Hour)
 
-	// 5. 注册到 webmango 容器，供路由、处理器、CLI 命令与自定义进程解析。
+	// 6. 注册到 webmango 容器，供路由、处理器、CLI 命令与自定义进程解析。
 	webman.Set(db)
 	webman.Set(authSvc)
 	webman.Set(articles)
@@ -139,14 +190,59 @@ func Setup(rt *webman.Runtime) error {
 	webman.Set(media)
 	webman.Set(queue)
 	webman.Set(kernel)
+	webman.Set(audit)
+	webman.Set(notifications)
+	webman.Set(remember)
+	webman.Set(sessions)
+	webman.Set(hub)
+	webman.Set(realtimeHandler)
 
-	// 6. 视图渲染器与处理器。
+	// 7. 视图渲染器与处理器。
 	viewDir := cfg.String("view.dir", "resources/views")
-	renderer := render.New(base, viewDir, !cfg.Bool("app.debug", false), settings, pages)
+	renderer := render.New(base, viewDir, !cfg.Bool("app.debug", false), settings, pages, notifications)
 	webman.Set(renderer)
 
 	webman.Set(site.New(renderer, articles, categories, tags, pages, settings, media, logger))
 	webman.Set(api.New(db, articles, categories, tags, pages, settings, Version))
-	webman.Set(admin.New(renderer, authSvc, articles, categories, tags, pages, settings, media, queue, ev, logger, Version))
+	webman.Set(admin.New(renderer, authSvc, articles, categories, tags, pages, settings, media, queue, ev, logger, Version,
+		remember, sessions, audit, notifications, authOpts))
 	return nil
+}
+
+// newCacheManager 按配置创建缓存存储驱动（cache.Manager 由调用方注册到容器）。
+func newCacheManager(db *sql.DB, base string, cfg *webman.Config) (*cache.Manager, error) {
+	driver := strings.ToLower(strings.TrimSpace(cfg.String("cache.driver", "file")))
+	prefix := cfg.String("cache.prefix", "wmcms:")
+	ttl := time.Duration(cfg.Int("cache.default_ttl_seconds", 300)) * time.Second
+	if ttl < 0 {
+		ttl = 0
+	}
+	var store cache.Store
+	switch driver {
+	case "memory":
+		store = cache.NewMemoryStore()
+	case "database", "sqlite":
+		s, err := cache.NewSQLiteStore(db, cfg.String("cache.table", "cache"))
+		if err != nil {
+			return nil, err
+		}
+		store = s
+	case "file":
+		cachePath := cfg.String("cache.path", "runtime/cache")
+		var dir string
+		if strings.EqualFold(filepath.ToSlash(cachePath), "runtime/cache") {
+			// 默认目录随 runtime_path 移动，便于测试隔离与多实例部署。
+			dir = database.ResolvePath(base, filepath.Join(cfg.String("app.runtime_path", "runtime"), "cache"))
+		} else {
+			dir = database.ResolvePath(base, cachePath)
+		}
+		s, err := cache.NewFileStore(dir)
+		if err != nil {
+			return nil, err
+		}
+		store = s
+	default:
+		return nil, fmt.Errorf("不支持的缓存驱动: %s（可选 memory、file、database）", driver)
+	}
+	return cache.NewManager(store, driver, prefix, ttl), nil
 }

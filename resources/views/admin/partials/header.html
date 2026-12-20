@@ -20,6 +20,9 @@
       <a href="/admin/categories" class="{{ if eq .ActiveNav "categories" }}active{{ end }}">分类</a>
       <a href="/admin/pages" class="{{ if eq .ActiveNav "pages" }}active{{ end }}">页面</a>
       <a href="/admin/media" class="{{ if eq .ActiveNav "media" }}active{{ end }}">媒体库</a>
+      <a href="/admin/notifications" class="{{ if eq .ActiveNav "notifications" }}active{{ end }}">站内通知{{ if .UnreadCount }} <span class="nav-badge">{{ .UnreadCount }}</span>{{ end }}</a>
+      <a href="/admin/sessions" class="{{ if eq .ActiveNav "sessions" }}active{{ end }}">登录会话</a>
+      {{ if and .CurrentUser .CurrentUser.IsAdmin }}<a href="/admin/audit" class="{{ if eq .ActiveNav "audit" }}active{{ end }}">操作审计</a>{{ end }}
       {{ if and .CurrentUser .CurrentUser.IsAdmin }}<a href="/admin/settings" class="{{ if eq .ActiveNav "settings" }}active{{ end }}">站点设置</a>{{ end }}
       <a href="/admin/profile" class="{{ if eq .ActiveNav "profile" }}active{{ end }}">个人资料</a>
     </nav>

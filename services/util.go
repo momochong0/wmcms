@@ -17,6 +17,9 @@ var (
 	ErrNotFound           = errors.New("记录不存在")
 	ErrInvalidCredentials = errors.New("邮箱或密码错误")
 	ErrUserDisabled       = errors.New("账号已被停用")
+	ErrRememberInvalid    = errors.New("记住我凭证无效或已过期")
+	ErrSessionInvalid     = errors.New("会话已失效，请重新登录")
+	ErrForbidden          = errors.New("没有权限执行该操作")
 )
 
 // ValidationErrors 保存字段级校验错误（字段名 -> 提示信息）。

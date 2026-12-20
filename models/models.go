@@ -142,6 +142,7 @@ type Article struct {
 	PublishedAt  *time.Time `json:"published_at,omitempty"`
 	CreatedAt    time.Time  `json:"created_at"`
 	UpdatedAt    time.Time  `json:"updated_at"`
+	DeletedAt    *time.Time `json:"deleted_at,omitempty"`
 	Tags         []Tag      `json:"tags"`
 }
 
@@ -155,6 +156,14 @@ func (a Article) PublishedTime() time.Time {
 
 // StatusText 返回状态中文名。
 func (a Article) StatusText() string { return StatusLabel(a.Status) }
+
+// DeletedTime 返回删除时间（未删除时为零值），便于模板配合 date 函数使用。
+func (a Article) DeletedTime() time.Time {
+	if a.DeletedAt == nil {
+		return time.Time{}
+	}
+	return *a.DeletedAt
+}
 
 // Page 是独立页面（如“关于本站”）。
 type Page struct {
@@ -201,4 +210,133 @@ func (m Media) URL() string { return "/media/" + m.Filename }
 // SizeKB 返回便于展示的大小（KB，保留一位小数）。
 func (m Media) SizeKB() string {
 	return formatKB(m.Size)
+}
+
+// ---------- 平台模型（供 ORM 仓库与 SQL 共用，db 标签映射列名） ----------
+
+// AdminSession 是后台登录会话的跟踪记录（设备管理、强制下线）。
+type AdminSession struct {
+	ID               string     `db:"id" orm:"pk" json:"id"`
+	UserID           int64      `db:"user_id" json:"user_id"`
+	IP               string     `db:"ip" json:"ip"`
+	UserAgent        string     `db:"user_agent" json:"user_agent"`
+	Remember         bool       `db:"remember" json:"remember"`
+	RememberSelector string     `db:"remember_selector" json:"-"`
+	LastActivityAt   time.Time  `db:"last_activity_at" json:"last_activity_at"`
+	CreatedAt        time.Time  `db:"created_at" json:"created_at"`
+	RevokedAt        *time.Time `db:"revoked_at" json:"revoked_at,omitempty"`
+}
+
+// TableName 返回表名。
+func (AdminSession) TableName() string { return "admin_sessions" }
+
+// Active 判断会话是否未撤销。
+func (s AdminSession) Active() bool { return s.RevokedAt == nil }
+
+// RememberToken 是「记住我」持久登录令牌（selector + 哈希后的 validator）。
+type RememberToken struct {
+	ID         int64      `db:"id" json:"id"`
+	UserID     int64      `db:"user_id" json:"user_id"`
+	Selector   string     `db:"selector" json:"selector"`
+	TokenHash  string     `db:"token_hash" json:"-"`
+	IP         string     `db:"ip" json:"ip"`
+	UserAgent  string     `db:"user_agent" json:"user_agent"`
+	LastUsedAt *time.Time `db:"last_used_at" json:"last_used_at,omitempty"`
+	ExpiresAt  time.Time  `db:"expires_at" json:"expires_at"`
+	CreatedAt  time.Time  `db:"created_at" json:"created_at"`
+}
+
+// TableName 返回表名。
+func (RememberToken) TableName() string { return "remember_tokens" }
+
+// AuditLog 是后台操作审计记录。
+type AuditLog struct {
+	ID          int64     `db:"id" json:"id"`
+	UserID      *int64    `db:"user_id" json:"user_id,omitempty"`
+	UserName    string    `db:"user_name" json:"user_name"`
+	Action      string    `db:"action" json:"action"`
+	Description string    `db:"description" json:"description"`
+	SubjectType string    `db:"subject_type" json:"subject_type,omitempty"`
+	SubjectID   *int64    `db:"subject_id" json:"subject_id,omitempty"`
+	IP          string    `db:"ip" json:"ip,omitempty"`
+	UserAgent   string    `db:"user_agent" json:"user_agent,omitempty"`
+	CreatedAt   time.Time `db:"created_at" json:"created_at"`
+}
+
+// TableName 返回表名。
+func (AuditLog) TableName() string { return "audit_logs" }
+
+// ActionLabel 返回审计动作的中文名称。
+func (a AuditLog) ActionLabel() string { return AuditActionLabel(a.Action) }
+
+// AuditActionLabel 返回常见审计动作的中文名称。
+func AuditActionLabel(action string) string {
+	switch action {
+	case "auth.login":
+		return "登录成功"
+	case "auth.login_failed":
+		return "登录失败"
+	case "auth.logout":
+		return "退出登录"
+	case "auth.remember_login":
+		return "记住我登录"
+	case "password.change":
+		return "修改密码"
+	case "session.revoke":
+		return "强制下线"
+	case "article.create":
+		return "创建文章"
+	case "article.update":
+		return "更新文章"
+	case "article.delete":
+		return "删除文章"
+	case "article.restore":
+		return "恢复文章"
+	case "article.force_delete":
+		return "彻底删除文章"
+	case "category.create", "category.update", "category.delete":
+		return "管理分类"
+	case "page.create", "page.update", "page.delete":
+		return "管理页面"
+	case "media.upload":
+		return "上传媒体"
+	case "media.delete":
+		return "删除媒体"
+	case "settings.update":
+		return "更新站点设置"
+	default:
+		return action
+	}
+}
+
+// Notification 是站内通知。
+type Notification struct {
+	ID        int64      `db:"id" json:"id"`
+	UserID    int64      `db:"user_id" json:"user_id"`
+	Type      string     `db:"type" json:"type"`
+	Title     string     `db:"title" json:"title"`
+	Body      string     `db:"body" json:"body"`
+	URL       string     `db:"url" json:"url"`
+	ReadAt    *time.Time `db:"read_at" json:"read_at,omitempty"`
+	CreatedAt time.Time  `db:"created_at" json:"created_at"`
+}
+
+// TableName 返回表名。
+func (Notification) TableName() string { return "notifications" }
+
+// Unread 判断通知是否未读。
+func (n Notification) Unread() bool { return n.ReadAt == nil }
+
+// TypeLabel 返回通知类型的中文名称。
+func (n Notification) TypeLabel() string {
+	switch n.Type {
+	case "success":
+		return "成功"
+	case "warning":
+		return "提醒"
+	case "error":
+		return "错误"
+	default:
+		return "信息"
+	}
 }

@@ -2,8 +2,10 @@
 name: default
 # 单个任务最多尝试次数
 max_attempts: 3
-# 失败重试的线性退避基数（秒）：第 n 次失败后等待 retry_delay_seconds * n 秒
+# 指数退避基数（秒）：第 n 次失败后等待 retry_delay_seconds * 2^(n-1) 秒
 retry_delay_seconds: 10
+# 单次重试等待时间上限（秒），达到后不再增长
+max_backoff_seconds: 3600
 # queue 进程空闲时的轮询间隔（毫秒）
 sleep_ms: 500
 # 失败任务保留天数，超过后由定时任务清理

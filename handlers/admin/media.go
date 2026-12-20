@@ -56,6 +56,8 @@ func (h *Handler) MediaUpload(c *webman.Context) error {
 		}
 		return err
 	}
+	subjectID := m.ID
+	h.recordAudit(c, h.currentUser(c), "media.upload", "上传媒体「"+m.OriginalName+"」", "media", &subjectID)
 	h.logInfo("后台上传媒体 #%d %s（原名 %s，%d 字节）", m.ID, m.Filename, m.OriginalName, m.Size)
 	return h.flash(c, "/admin/media", middleware.FlashSuccess, fmt.Sprintf("图片「%s」已上传", m.OriginalName))
 }
@@ -73,6 +75,8 @@ func (h *Handler) MediaDestroy(c *webman.Context) error {
 	if err != nil {
 		return err
 	}
+	subjectID := id
+	h.recordAudit(c, h.currentUser(c), "media.delete", "删除媒体 #"+itoa(id), "media", &subjectID)
 	h.logInfo("后台删除媒体 #%d", id)
 	return h.flash(c, "/admin/media", middleware.FlashSuccess, "图片已删除")
 }

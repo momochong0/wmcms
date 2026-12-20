@@ -22,16 +22,17 @@ type Data map[string]any
 
 // Renderer 持有前台与后台两套视图，以及组装公共数据所需的只读服务。
 type Renderer struct {
-	public     *webman.View
-	admin      *webman.View
-	settings   *services.Settings
-	pages      *services.Pages
-	basePath   string
-	sitePrefix string
+	public        *webman.View
+	admin         *webman.View
+	settings      *services.Settings
+	pages         *services.Pages
+	notifications *services.Notifications
+	basePath      string
+	sitePrefix    string
 }
 
 // New 创建渲染器。viewDir 为资源目录（默认 resources/views），cache 为 true 时缓存已解析模板。
-func New(basePath, viewDir string, cache bool, settings *services.Settings, pages *services.Pages) *Renderer {
+func New(basePath, viewDir string, cache bool, settings *services.Settings, pages *services.Pages, notifications *services.Notifications) *Renderer {
 	if viewDir == "" {
 		viewDir = "resources/views"
 	}
@@ -43,11 +44,12 @@ func New(basePath, viewDir string, cache bool, settings *services.Settings, page
 		}, basePath)
 	}
 	return &Renderer{
-		public:   mk("public"),
-		admin:    mk("admin"),
-		settings: settings,
-		pages:    pages,
-		basePath: basePath,
+		public:        mk("public"),
+		admin:         mk("admin"),
+		settings:      settings,
+		pages:         pages,
+		notifications: notifications,
+		basePath:      basePath,
 	}
 }
 
@@ -79,9 +81,17 @@ func (r *Renderer) baseData(c *webman.Context, kind string) Data {
 		"MetaKeywords":    site["site_keywords"],
 		"Canonical":       "",
 		"Query":           "",
+		"UnreadCount":     int64(0),
 	}
 	if fl := middleware.PopFlash(c); fl != nil {
 		d["Flash"] = fl
+	}
+	if kind == "admin" && r.notifications != nil {
+		if u, ok := d["CurrentUser"].(*models.User); ok && u != nil {
+			if n, err := r.notifications.UnreadCount(c.Request.Context(), u.ID); err == nil {
+				d["UnreadCount"] = n
+			}
+		}
 	}
 	if kind == "public" {
 		var nav []models.Page

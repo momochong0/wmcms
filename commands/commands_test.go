@@ -61,6 +61,10 @@ func TestRegistryAndHelp(t *testing.T) {
 	want := []string{
 		"install", "migrate", "migrate:status", "migrate:rollback", "db:seed",
 		"user:create", "user:password", "queue:work", "schedule:run", "schedule:list",
+		"about", "user:list", "key:generate", "session:cleanup", "cache:clear", "cache:stats", "media:prune",
+		"queue:stats", "queue:failed", "queue:retry", "queue:forget", "queue:flush",
+		"make:model", "make:service", "make:command", "make:job", "make:listener",
+		"make:migration", "make:test", "make:controller", "make:middleware",
 	}
 	all := All()
 	if len(all) < len(want) {
@@ -141,7 +145,7 @@ func TestInstallMigrateAndSeedCommands(t *testing.T) {
 		t.Fatalf("install 退出码 = %d, stderr=%s", code, errOut.String())
 	}
 	text := out.String()
-	for _, want := range []string{"已执行 4 个数据库迁移", "已创建管理员：老板 <boss@example.com>（管理员）", "示例数据：新增分类 4、标签 6、文章 7、页面 3", "安装完成"} {
+	for _, want := range []string{"已执行 5 个数据库迁移", "已创建管理员：老板 <boss@example.com>（管理员）", "示例数据：新增分类 4、标签 6、文章 7、页面 3", "安装完成"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("install 输出缺少 %q:\n%s", want, text)
 		}
@@ -198,7 +202,7 @@ func TestInstallMigrateAndSeedCommands(t *testing.T) {
 	if code := DispatchRun(ctx, base, "migrate:rollback", "--steps", "1"); code != 0 {
 		t.Fatalf("migrate:rollback 退出码 = %d, stderr=%s", code, errOut.String())
 	}
-	if !strings.Contains(out.String(), "已回滚 4 个迁移") {
+	if !strings.Contains(out.String(), "已回滚 5 个迁移") {
 		t.Errorf("migrate:rollback 输出异常: %s", out.String())
 	}
 	// 空库回滚提示

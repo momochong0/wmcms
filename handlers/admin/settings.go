@@ -60,5 +60,6 @@ func (h *Handler) SettingsUpdate(c *webman.Context) error {
 	if u := h.currentUser(c); u != nil {
 		h.logInfo("后台更新站点设置: 操作人 #%d %s", u.ID, u.Email)
 	}
+	h.recordAudit(c, h.currentUser(c), "settings.update", "更新站点设置（共 "+itoa(int64(len(services.SettingKeys)))+" 项）", "settings", nil)
 	return h.flash(c, "/admin/settings", middleware.FlashSuccess, "站点设置已保存")
 }

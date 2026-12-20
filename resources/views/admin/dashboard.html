@@ -76,3 +76,43 @@
     </section>
   </div>
 </div>
+
+<div class="panel-grid">
+  <section class="panel">
+    <header class="panel-head"><h2>实时动态</h2><span class="muted" id="realtime-status">正在连接…</span></header>
+    <div id="realtime-feed" data-ws="{{ .RealtimeWS }}" class="simple-list">
+      <p class="empty small">等待实时事件（文章发布、用户登录、站内通知等）。</p>
+    </div>
+  </section>
+  <section class="panel">
+    <header class="panel-head"><h2>最近操作</h2>{{ if .IsAdmin }}<a class="btn btn-small" href="/admin/audit">查看全部</a>{{ end }}</header>
+    {{ if .RecentAudit }}
+    <ul class="simple-list">
+      {{ range .RecentAudit }}
+      <li>
+        <span><strong>{{ .ActionLabel }}</strong>{{ if .Description }} · <small class="muted">{{ .Description }}</small>{{ end }}</span>
+        <time>{{ date .CreatedAt "01-02 15:04" }}</time>
+      </li>
+      {{ end }}
+    </ul>
+    {{ else }}
+    <p class="empty small">暂无操作记录。</p>
+    {{ end }}
+  </section>
+</div>
+
+<section class="panel">
+  <header class="panel-head"><h2>我的最新通知</h2><a class="btn btn-small" href="/admin/notifications">全部通知</a></header>
+  {{ if .RecentNotifs }}
+  <ul class="simple-list">
+    {{ range .RecentNotifs }}
+    <li>
+      <span>{{ if .Unread }}<span class="status status-info">未读</span> {{ end }}<a href="{{ if .URL }}{{ .URL }}{{ else }}/admin/notifications{{ end }}">{{ .Title }}</a>{{ if .Body }} <small class="muted">{{ .Body }}</small>{{ end }}</span>
+      <time>{{ date .CreatedAt "01-02 15:04" }}</time>
+    </li>
+    {{ end }}
+  </ul>
+  {{ else }}
+  <p class="empty small">暂无站内通知。</p>
+  {{ end }}
+</section>

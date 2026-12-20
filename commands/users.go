@@ -137,6 +137,18 @@ func runUserPassword(ctx context.Context, base string, args []string) int {
 		}
 		return 1
 	}
+	if u, err := auth.FindByEmail(ctx, em); err == nil {
+		if sessions, e := webman.Resolve[*services.Sessions](); e == nil {
+			if _, e := sessions.RevokeByUser(ctx, u.ID, ""); e != nil {
+				errf("警告: 重置密码后撤销登录会话失败: %v", e)
+			}
+		}
+		if remember, e := webman.Resolve[*services.Remember](); e == nil {
+			if _, e := remember.RevokeByUser(ctx, u.ID); e != nil {
+				errf("警告: 重置密码后撤销记住我令牌失败: %v", e)
+			}
+		}
+	}
 	outf("✓ 已重置 %s 的密码", em)
 	if generated {
 		outf("  新密码：%s", pw)

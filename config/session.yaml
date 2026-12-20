@@ -9,3 +9,8 @@ same_site: lax
 secure: false
 # 对 Session ID 做 HMAC-SHA256 签名，生产环境务必通过环境变量覆盖
 secret: ${SESSION_SECRET:wmcms-dev-session-secret-change-me}
+# 后台会话 Cookie 路径
+cookie_path: /
+# 「记住我」持久登录（selector:validator 令牌，服务端只存哈希，一次性轮换）
+remember_days: ${SESSION_REMEMBER_DAYS:30}
+remember_cookie: ${SESSION_REMEMBER_COOKIE:wmcms_remember}

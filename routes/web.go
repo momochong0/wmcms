@@ -4,11 +4,17 @@ import (
 	"github.com/momochong0/webmango/go/webman"
 
 	"github.com/momochong0/wmcms/handlers/site"
+	"github.com/momochong0/wmcms/middleware"
+	"github.com/momochong0/wmcms/realtime"
 )
 
 // registerWeb 注册公开站点路由（全部为 GET，便于缓存与订阅）。
-func registerWeb(r *webman.Router, h *site.Handler) {
+func registerWeb(r *webman.Router, h *site.Handler, rt *realtime.Handler, auth middleware.AuthDeps) {
 	r.GET("/", h.Home).Name("home")
+	// 公开 WS：匿名可订阅 public；已登录用户可凭会话订阅 user:<本人ID>。
+	r.Group("", func(g *webman.Group) {
+		g.GET("/ws", rt.WS).Name("realtime.ws")
+	}, auth.OptionalAuth)
 	r.GET("/articles", h.ListAll).Name("articles")
 	r.GET("/search", h.Search).Name("search")
 	r.GET("/category/{slug}", h.Category).Name("category")

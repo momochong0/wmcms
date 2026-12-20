@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"time"
 
@@ -192,6 +193,69 @@ func (s *Media) Delete(ctx context.Context, id int64) error {
 		return fmt.Errorf("删除媒体文件失败: %w", err)
 	}
 	return nil
+}
+
+// mediaFilePattern 匹配服务端随机生成的媒体文件名（32 位十六进制 + 允许的扩展名）。
+var mediaFilePattern = regexp.MustCompile(`^[a-f0-9]{32}\.(jpg|png|gif|webp)$`)
+
+// MediaPruneResult 是媒体清理结果。
+type MediaPruneResult struct {
+	OrphanFiles  int // 磁盘上未被媒体表登记的孤立文件数
+	RemovedFiles int // 实际删除的孤立文件数（dryRun 时为 0）
+	MissingFiles int // 媒体表记录对应磁盘文件缺失的数量
+}
+
+// Prune 清理上传目录中未被媒体表登记的孤立图片文件，并统计磁盘文件缺失的媒体记录。
+// dryRun 为 true 时只统计不删除。
+func (s *Media) Prune(ctx context.Context, dryRun bool) (MediaPruneResult, error) {
+	var res MediaPruneResult
+	rows, err := s.db.QueryContext(ctx, `SELECT filename FROM media`)
+	if err != nil {
+		return res, err
+	}
+	known := map[string]bool{}
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			rows.Close()
+			return res, err
+		}
+		known[name] = true
+		if _, err := os.Stat(filepath.Join(s.dir, name)); errors.Is(err, os.ErrNotExist) {
+			res.MissingFiles++
+		}
+	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return res, err
+	}
+	rows.Close()
+
+	entries, err := os.ReadDir(s.dir)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return res, nil
+		}
+		return res, err
+	}
+	for _, entry := range entries {
+		if entry.IsDir() {
+			continue
+		}
+		name := entry.Name()
+		if !mediaFilePattern.MatchString(name) || known[name] {
+			continue
+		}
+		res.OrphanFiles++
+		if dryRun {
+			continue
+		}
+		if err := os.Remove(filepath.Join(s.dir, name)); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return res, fmt.Errorf("删除孤立媒体文件 %s 失败: %w", name, err)
+		}
+		res.RemovedFiles++
+	}
+	return res, nil
 }
 
 func randomHex(n int) (string, error) {

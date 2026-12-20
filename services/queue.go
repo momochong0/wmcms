@@ -21,9 +21,11 @@ type QueueConfig struct {
 	Name        string
 	MaxAttempts int
 	RetryDelay  time.Duration
+	MaxBackoff  time.Duration
 }
 
-// Queue 是基于数据库的轻量级任务队列：支持延迟派发、失败重试（线性退避）与失败任务清理。
+// Queue 是基于数据库的轻量级任务队列：支持延迟派发、指数退避重试、
+// 失败任务列表/重试/删除/清空与到期清理。
 // 任务记录保存在 SQLite 的 jobs 表，多个进程通过原子 UPDATE ... RETURNING 领取任务。
 type Queue struct {
 	db       *sql.DB
@@ -44,6 +46,9 @@ func NewQueue(db *sql.DB, logger *webman.Logger, cfg QueueConfig) *Queue {
 	}
 	if cfg.RetryDelay <= 0 {
 		cfg.RetryDelay = 10 * time.Second
+	}
+	if cfg.MaxBackoff <= 0 {
+		cfg.MaxBackoff = time.Hour
 	}
 	return &Queue{
 		db:       db,
@@ -228,7 +233,7 @@ func (q *Queue) WorkOnceIn(ctx context.Context, queue string) (WorkResult, error
 		return res, nil
 	}
 
-	delay := q.cfg.RetryDelay * time.Duration(job.Attempts)
+	delay := q.backoff(job.Attempts)
 	nextAt := q.now().Add(delay).Unix()
 	if _, err := q.db.ExecContext(saveCtx,
 		`UPDATE jobs SET reserved_at = NULL, available_at = ?, last_error = ?, updated_at = ? WHERE id = ?`,
@@ -239,6 +244,31 @@ func (q *Queue) WorkOnceIn(ctx context.Context, queue string) (WorkResult, error
 		q.logger.Warnf("队列任务 %s (id=%d) 第 %d 次执行失败，%s 后重试: %v", job.Name, job.ID, job.Attempts, delay, handlerErr)
 	}
 	return res, nil
+}
+
+// backoff 计算第 attempts 次失败后的重试等待时间：基数按 2 的幂指数增长，并以 MaxBackoff 封顶。
+func (q *Queue) backoff(attempts int) time.Duration {
+	if attempts < 1 {
+		attempts = 1
+	}
+	delay := q.cfg.RetryDelay
+	max := q.cfg.MaxBackoff
+	if max > 0 && delay > max {
+		return max
+	}
+	for i := 1; i < attempts; i++ {
+		if delay > (1<<62)/2 {
+			break
+		}
+		delay *= 2
+		if max > 0 && delay >= max {
+			return max
+		}
+	}
+	if max > 0 && delay > max {
+		return max
+	}
+	return delay
 }
 
 func invokeJobHandler(ctx context.Context, h JobHandler, payload json.RawMessage) (err error) {
@@ -289,6 +319,98 @@ func (q *Queue) Recent(ctx context.Context, limit int) ([]Job, error) {
 		out = append(out, *j)
 	}
 	return out, rows.Err()
+}
+
+// JobPage 是失败任务的分页结果。
+type JobPage struct {
+	Items   []Job
+	Total   int
+	Page    int
+	PerPage int
+}
+
+// Failed 分页查询已标记失败的任务（最新的在前）。
+func (q *Queue) Failed(ctx context.Context, page, perPage int) (*JobPage, error) {
+	if page < 1 {
+		page = 1
+	}
+	if perPage < 1 {
+		perPage = 15
+	}
+	if perPage > 100 {
+		perPage = 100
+	}
+	var total int
+	if err := q.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM jobs WHERE failed_at IS NOT NULL`).Scan(&total); err != nil {
+		return nil, err
+	}
+	rows, err := q.db.QueryContext(ctx,
+		`SELECT `+jobColumns+` FROM jobs WHERE failed_at IS NOT NULL ORDER BY failed_at DESC, id DESC LIMIT ? OFFSET ?`,
+		perPage, (page-1)*perPage)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := make([]Job, 0, perPage)
+	for rows.Next() {
+		j, err := scanJob(rows)
+		if err != nil {
+			return nil, err
+		}
+		items = append(items, *j)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return &JobPage{Items: items, Total: total, Page: page, PerPage: perPage}, nil
+}
+
+// RetryFailed 把指定失败任务重新放回队列（清零尝试次数与错误信息）；任务不存在或未失败返回 ErrNotFound。
+func (q *Queue) RetryFailed(ctx context.Context, id int64) error {
+	now := q.now().Unix()
+	res, err := q.db.ExecContext(ctx,
+		`UPDATE jobs SET failed_at = NULL, reserved_at = NULL, attempts = 0, available_at = ?, last_error = '', updated_at = ?
+		 WHERE id = ? AND failed_at IS NOT NULL`, now, now, id)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+// RetryAllFailed 把全部失败任务重新放回队列，返回重试条数。
+func (q *Queue) RetryAllFailed(ctx context.Context) (int64, error) {
+	now := q.now().Unix()
+	res, err := q.db.ExecContext(ctx,
+		`UPDATE jobs SET failed_at = NULL, reserved_at = NULL, attempts = 0, available_at = ?, last_error = '', updated_at = ?
+		 WHERE failed_at IS NOT NULL`, now, now)
+	if err != nil {
+		return 0, err
+	}
+	return res.RowsAffected()
+}
+
+// DeleteFailed 删除指定失败任务记录；不存在或未失败返回 ErrNotFound。
+func (q *Queue) DeleteFailed(ctx context.Context, id int64) error {
+	res, err := q.db.ExecContext(ctx, `DELETE FROM jobs WHERE id = ? AND failed_at IS NOT NULL`, id)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+// FlushFailed 清空全部失败任务记录，返回删除条数。
+func (q *Queue) FlushFailed(ctx context.Context) (int64, error) {
+	res, err := q.db.ExecContext(ctx, `DELETE FROM jobs WHERE failed_at IS NOT NULL`)
+	if err != nil {
+		return 0, err
+	}
+	return res.RowsAffected()
 }
 
 // PruneFailed 清理失败时间早于 maxAge 之前的失败任务记录，返回删除条数。

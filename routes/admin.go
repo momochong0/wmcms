@@ -5,12 +5,13 @@ import (
 
 	"github.com/momochong0/wmcms/handlers/admin"
 	"github.com/momochong0/wmcms/middleware"
-	"github.com/momochong0/wmcms/services"
+	"github.com/momochong0/wmcms/realtime"
 )
 
 // registerAdmin 注册后台路由。
 // 整个 /admin 分组启用 CSRF 校验；除登录/登出外的页面都要求登录，站点设置还要求管理员角色。
-func registerAdmin(r *webman.Router, h *admin.Handler, auth *services.Auth) {
+func registerAdmin(r *webman.Router, h *admin.Handler, auth middleware.AuthDeps, rt *realtime.Handler) {
+	authMW := auth.RequireAuth
 	r.Group("/admin", func(g *webman.Group) {
 		// 登录与登出（无需登录，但受 CSRF 保护）
 		g.GET("/login", h.ShowLogin).Name("admin.login")
@@ -46,14 +47,37 @@ func registerAdmin(r *webman.Router, h *admin.Handler, auth *services.Auth) {
 			p.POST("/media", h.MediaUpload)
 			p.POST("/media/{id}/delete", h.MediaDestroy)
 
+			// 回收站（软删除文章）
+			p.GET("/articles/trash", h.ArticlesTrash).Name("admin.articles.trash")
+			p.POST("/articles/{id}/restore", h.ArticleRestore)
+			p.POST("/articles/{id}/force-delete", h.ArticleForceDelete)
+
+			// 站内通知中心
+			p.GET("/notifications", h.NotificationsIndex).Name("admin.notifications")
+			p.POST("/notifications/read-all", h.NotificationsReadAll)
+			p.POST("/notifications/{id}/read", h.NotificationRead)
+			p.POST("/notifications/{id}/delete", h.NotificationDelete)
+
+			// 登录会话与设备管理
+			p.GET("/sessions", h.SessionsIndex).Name("admin.sessions")
+			p.POST("/sessions/{id}/revoke", h.SessionRevoke)
+
+			// 实时 WebSocket（后台频道：admin 或 user:<当前用户ID>）
+			p.GET("/ws", rt.WS).Name("admin.ws")
+
 			p.GET("/profile", h.ProfileIndex).Name("admin.profile")
 			p.POST("/profile/password", h.ProfilePassword)
-		}, middleware.RequireAuth(auth))
+		}, authMW)
+
+		// 操作审计日志（仅管理员）
+		g.Group("/audit", func(a *webman.Group) {
+			a.GET("", h.AuditIndex).Name("admin.audit")
+		}, authMW, middleware.RequireAdmin())
 
 		// 站点设置仅管理员可访问
 		g.Group("/settings", func(s *webman.Group) {
 			s.GET("", h.SettingsIndex).Name("admin.settings")
 			s.POST("", h.SettingsUpdate)
-		}, middleware.RequireAuth(auth), middleware.RequireAdmin())
+		}, authMW, middleware.RequireAdmin())
 	}, middleware.CSRF())
 }

@@ -49,6 +49,8 @@ type ArticleFilter struct {
 	TagSlug       string
 	Query         string
 	PublishedOnly bool
+	OnlyDeleted   bool // 仅查询回收站中的软删除文章
+	WithDeleted   bool // 同时包含已软删除文章
 	Page          int
 	PerPage       int
 	Sort          string // newest（默认）| oldest | popular
@@ -96,7 +98,7 @@ func (s *Articles) logError(format string, args ...any) {
 
 const articleSelect = `SELECT a.id, a.title, a.slug, a.excerpt, a.body, a.cover_image, a.status,
 	a.category_id, COALESCE(c.name, ''), COALESCE(c.slug, ''),
-	a.author_id, COALESCE(u.name, ''), a.views, a.published_at, a.created_at, a.updated_at
+	a.author_id, COALESCE(u.name, ''), a.views, a.published_at, a.created_at, a.updated_at, a.deleted_at
 	FROM articles a
 	LEFT JOIN categories c ON c.id = a.category_id
 	LEFT JOIN users u ON u.id = a.author_id`
@@ -104,11 +106,11 @@ const articleSelect = `SELECT a.id, a.title, a.slug, a.excerpt, a.body, a.cover_
 func scanArticle(sc interface{ Scan(dest ...any) error }) (models.Article, error) {
 	var a models.Article
 	var catID, authorID sql.NullInt64
-	var pub sql.NullInt64
+	var pub, deleted sql.NullInt64
 	var created, updated int64
 	err := sc.Scan(&a.ID, &a.Title, &a.Slug, &a.Excerpt, &a.Body, &a.CoverImage, &a.Status,
 		&catID, &a.CategoryName, &a.CategorySlug,
-		&authorID, &a.AuthorName, &a.Views, &pub, &created, &updated)
+		&authorID, &a.AuthorName, &a.Views, &pub, &created, &updated, &deleted)
 	if err != nil {
 		return a, err
 	}
@@ -119,6 +121,7 @@ func scanArticle(sc interface{ Scan(dest ...any) error }) (models.Article, error
 		a.AuthorID = ptrInt64(authorID.Int64)
 	}
 	a.PublishedAt = timePtrFromNull(pub)
+	a.DeletedAt = timePtrFromNull(deleted)
 	a.CreatedAt = timeFromUnix(created)
 	a.UpdatedAt = timeFromUnix(updated)
 	a.Tags = []models.Tag{}
@@ -141,6 +144,12 @@ func (s *Articles) List(ctx context.Context, f ArticleFilter) (*ArticleList, err
 
 	var where []string
 	var args []any
+	switch {
+	case f.OnlyDeleted:
+		where = append(where, "a.deleted_at IS NOT NULL")
+	case !f.WithDeleted:
+		where = append(where, "a.deleted_at IS NULL")
+	}
 	if f.PublishedOnly {
 		where = append(where, "a.status = ? AND (a.published_at IS NULL OR a.published_at <= ?)")
 		args = append(args, models.StatusPublished, time.Now().Unix())
@@ -183,7 +192,7 @@ func (s *Articles) List(ctx context.Context, f ArticleFilter) (*ArticleList, err
 
 	query := `SELECT a.id, a.title, a.slug, a.excerpt, a.body, a.cover_image, a.status,
 		a.category_id, COALESCE(c.name, ''), COALESCE(c.slug, ''),
-		a.author_id, COALESCE(u.name, ''), a.views, a.published_at, a.created_at, a.updated_at` +
+		a.author_id, COALESCE(u.name, ''), a.views, a.published_at, a.created_at, a.updated_at, a.deleted_at` +
 		from + whereSQL + " ORDER BY " + order + " LIMIT ? OFFSET ?"
 	args = append(args, perPage, (page-1)*perPage)
 	rows, err := s.db.QueryContext(ctx, query, args...)
@@ -252,9 +261,12 @@ func (s *Articles) attachTags(ctx context.Context, items []models.Article) error
 	return nil
 }
 
-// GetByID 按 ID 查询文章（不限状态）。
-func (s *Articles) GetByID(ctx context.Context, id int64) (*models.Article, error) {
-	a, err := scanArticle(s.db.QueryRowContext(ctx, articleSelect+` WHERE a.id = ?`, id))
+func (s *Articles) articleByID(ctx context.Context, id int64, withDeleted bool) (*models.Article, error) {
+	q := articleSelect + ` WHERE a.id = ?`
+	if !withDeleted {
+		q += ` AND a.deleted_at IS NULL`
+	}
+	a, err := scanArticle(s.db.QueryRowContext(ctx, q, id))
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -268,10 +280,20 @@ func (s *Articles) GetByID(ctx context.Context, id int64) (*models.Article, erro
 	return &items[0], nil
 }
 
+// GetByID 按 ID 查询未删除的文章（不限状态）。
+func (s *Articles) GetByID(ctx context.Context, id int64) (*models.Article, error) {
+	return s.articleByID(ctx, id, false)
+}
+
+// GetByIDWithDeleted 按 ID 查询文章，包含回收站中的软删除记录。
+func (s *Articles) GetByIDWithDeleted(ctx context.Context, id int64) (*models.Article, error) {
+	return s.articleByID(ctx, id, true)
+}
+
 // GetPublishedBySlug 按 slug 查询已发布且已到发布时间的文章。
 func (s *Articles) GetPublishedBySlug(ctx context.Context, slug string) (*models.Article, error) {
 	a, err := scanArticle(s.db.QueryRowContext(ctx,
-		articleSelect+` WHERE a.slug = ? AND a.status = ? AND (a.published_at IS NULL OR a.published_at <= ?)`,
+		articleSelect+` WHERE a.slug = ? AND a.status = ? AND a.deleted_at IS NULL AND (a.published_at IS NULL OR a.published_at <= ?)`,
 		slug, models.StatusPublished, time.Now().Unix()))
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
@@ -553,13 +575,14 @@ func (s *Articles) Update(ctx context.Context, id int64, in ArticleInput) (*mode
 	return art, nil
 }
 
-// Delete 删除文章及其标签关联。
+// Delete 软删除文章（移入回收站）；文章连同标签关联保留，可通过 Restore 恢复。
 func (s *Articles) Delete(ctx context.Context, id int64) error {
 	existing, err := s.GetByID(ctx, id)
 	if err != nil {
 		return err
 	}
-	res, err := s.db.ExecContext(ctx, `DELETE FROM articles WHERE id = ?`, id)
+	now := time.Now().Unix()
+	res, err := s.db.ExecContext(ctx, `UPDATE articles SET deleted_at = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL`, now, now, id)
 	if err != nil {
 		return err
 	}
@@ -570,9 +593,64 @@ func (s *Articles) Delete(ctx context.Context, id int64) error {
 	return nil
 }
 
+// Restore 从回收站恢复已软删除的文章。
+func (s *Articles) Restore(ctx context.Context, id int64) (*models.Article, error) {
+	existing, err := s.GetByIDWithDeleted(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if existing.DeletedAt == nil {
+		return existing, nil
+	}
+	res, err := s.db.ExecContext(ctx, `UPDATE articles SET deleted_at = NULL, updated_at = ? WHERE id = ? AND deleted_at IS NOT NULL`, time.Now().Unix(), id)
+	if err != nil {
+		return nil, err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return nil, ErrNotFound
+	}
+	art, err := s.GetByID(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	s.emitArticle(events.ArticleUpdated, art)
+	return art, nil
+}
+
+// ForceDelete 彻底删除回收站中的文章及其标签关联（不可恢复）。
+func (s *Articles) ForceDelete(ctx context.Context, id int64) error {
+	existing, err := s.GetByIDWithDeleted(ctx, id)
+	if err != nil {
+		return err
+	}
+	if existing.DeletedAt == nil {
+		return ErrNotFound
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	if _, err := tx.ExecContext(ctx, `DELETE FROM article_tags WHERE article_id = ?`, id); err != nil {
+		return err
+	}
+	res, err := tx.ExecContext(ctx, `DELETE FROM articles WHERE id = ? AND deleted_at IS NOT NULL`, id)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrNotFound
+	}
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	s.emitArticle(events.ArticleDeleted, existing)
+	return nil
+}
+
 // IncrementViews 增加文章浏览量。
 func (s *Articles) IncrementViews(ctx context.Context, id int64) error {
-	_, err := s.db.ExecContext(ctx, `UPDATE articles SET views = views + 1 WHERE id = ?`, id)
+	_, err := s.db.ExecContext(ctx, `UPDATE articles SET views = views + 1 WHERE id = ? AND deleted_at IS NULL`, id)
 	return err
 }
 
@@ -584,7 +662,7 @@ func (s *Articles) PublishScheduled(ctx context.Context, id int64) (bool, error)
 		`UPDATE articles SET status = ?,
 			published_at = CASE WHEN published_at IS NOT NULL AND published_at <= ? THEN published_at ELSE ? END,
 			updated_at = ?
-		 WHERE id = ? AND status = ?`,
+		 WHERE id = ? AND status = ? AND deleted_at IS NULL`,
 		models.StatusPublished, now, now, now, id, models.StatusScheduled)
 	if err != nil {
 		return false, err
@@ -603,7 +681,7 @@ func (s *Articles) PublishScheduled(ctx context.Context, id int64) (bool, error)
 // DueScheduledIDs 返回发布时间已到（<= now）的定时文章 ID。
 func (s *Articles) DueScheduledIDs(ctx context.Context, now time.Time) ([]int64, error) {
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT id FROM articles WHERE status = ? AND published_at IS NOT NULL AND published_at <= ? ORDER BY published_at ASC, id ASC`,
+		`SELECT id FROM articles WHERE status = ? AND deleted_at IS NULL AND published_at IS NOT NULL AND published_at <= ? ORDER BY published_at ASC, id ASC`,
 		models.StatusScheduled, now.Unix())
 	if err != nil {
 		return nil, err
@@ -626,7 +704,7 @@ func (s *Articles) CountByStatus(ctx context.Context) (map[string]int, error) {
 	for _, st := range models.ArticleStatuses {
 		out[st] = 0
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT status, COUNT(*) FROM articles GROUP BY status`)
+	rows, err := s.db.QueryContext(ctx, `SELECT status, COUNT(*) FROM articles WHERE deleted_at IS NULL GROUP BY status`)
 	if err != nil {
 		return nil, err
 	}
@@ -645,6 +723,6 @@ func (s *Articles) CountByStatus(ctx context.Context) (map[string]int, error) {
 // TotalViews 返回全部文章浏览量之和。
 func (s *Articles) TotalViews(ctx context.Context) (int64, error) {
 	var n int64
-	err := s.db.QueryRowContext(ctx, `SELECT COALESCE(SUM(views), 0) FROM articles`).Scan(&n)
+	err := s.db.QueryRowContext(ctx, `SELECT COALESCE(SUM(views), 0) FROM articles WHERE deleted_at IS NULL`).Scan(&n)
 	return n, err
 }

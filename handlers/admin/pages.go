@@ -132,6 +132,8 @@ func (h *Handler) PageStore(c *webman.Context) error {
 		}
 		return err
 	}
+	subjectID := page.ID
+	h.recordAudit(c, h.currentUser(c), "page.create", "创建页面「"+page.Title+"」", "page", &subjectID)
 	h.logInfo("后台创建页面 #%d「%s」", page.ID, page.Title)
 	return h.flash(c, "/admin/pages", middleware.FlashSuccess, fmt.Sprintf("页面「%s」已创建", page.Title))
 }
@@ -180,6 +182,8 @@ func (h *Handler) PageUpdate(c *webman.Context) error {
 		}
 		return err
 	}
+	subjectID := page.ID
+	h.recordAudit(c, h.currentUser(c), "page.update", "更新页面「"+page.Title+"」", "page", &subjectID)
 	h.logInfo("后台更新页面 #%d「%s」", page.ID, page.Title)
 	return h.flash(c, fmt.Sprintf("/admin/pages/%d/edit", id), middleware.FlashSuccess, "页面已更新")
 }
@@ -197,6 +201,8 @@ func (h *Handler) PageDestroy(c *webman.Context) error {
 	if err != nil {
 		return err
 	}
+	subjectID := id
+	h.recordAudit(c, h.currentUser(c), "page.delete", "删除页面 #"+itoa(id), "page", &subjectID)
 	h.logInfo("后台删除页面 #%d", id)
 	return h.flash(c, "/admin/pages", middleware.FlashSuccess, "页面已删除")
 }

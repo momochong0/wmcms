@@ -34,23 +34,34 @@ type Handler struct {
 	events     *event.Dispatcher
 	logger     *webman.Logger
 	version    string
+
+	remember      *services.Remember
+	sessions      *services.Sessions
+	audit         *services.Audit
+	notifications *services.Notifications
+	authOpts      middleware.AuthOptions
 }
 
 // New 创建后台处理器。
-func New(r *render.Renderer, auth *services.Auth, articles *services.Articles, categories *services.Categories, tags *services.Tags, pages *services.Pages, settings *services.Settings, media *services.Media, queue *services.Queue, events *event.Dispatcher, logger *webman.Logger, version string) *Handler {
+func New(r *render.Renderer, auth *services.Auth, articles *services.Articles, categories *services.Categories, tags *services.Tags, pages *services.Pages, settings *services.Settings, media *services.Media, queue *services.Queue, events *event.Dispatcher, logger *webman.Logger, version string, remember *services.Remember, sessions *services.Sessions, audit *services.Audit, notifications *services.Notifications, authOpts middleware.AuthOptions) *Handler {
 	return &Handler{
-		render:     r,
-		auth:       auth,
-		articles:   articles,
-		categories: categories,
-		tags:       tags,
-		pages:      pages,
-		settings:   settings,
-		media:      media,
-		queue:      queue,
-		events:     events,
-		logger:     logger,
-		version:    version,
+		render:        r,
+		auth:          auth,
+		articles:      articles,
+		categories:    categories,
+		tags:          tags,
+		pages:         pages,
+		settings:      settings,
+		media:         media,
+		queue:         queue,
+		events:        events,
+		logger:        logger,
+		version:       version,
+		remember:      remember,
+		sessions:      sessions,
+		audit:         audit,
+		notifications: notifications,
+		authOpts:      authOpts,
 	}
 }
 
@@ -114,6 +125,9 @@ func (h *Handler) flash(c *webman.Context, path, kind, msg string) error {
 	return c.Redirect(http.StatusSeeOther, path)
 }
 
+// itoa 把整数转为十进制字符串。
+func itoa(n int64) string { return strconv.FormatInt(n, 10) }
+
 // parseID 解析路由中的正整数 ID。
 func parseID(raw string) (int64, bool) {
 	id, err := strconv.ParseInt(strings.TrimSpace(raw), 10, 64)
@@ -142,5 +156,74 @@ func (h *Handler) logInfo(format string, args ...any) {
 func (h *Handler) logWarn(format string, args ...any) {
 	if h.logger != nil {
 		h.logger.Warnf(format, args...)
+	}
+}
+
+// authCookieOptions 返回认证 Cookie 选项（由 bootstrap 从 session.yaml 读取）。
+func (h *Handler) authCookieOptions() middleware.AuthOptions {
+	opts := h.authOpts
+	if h.remember != nil && opts.RememberCookie == "" {
+		cc := h.remember.CookieConfig()
+		opts.RememberCookie = cc.Name
+		opts.CookiePath = cc.Path
+		opts.Secure = cc.Secure
+		opts.SameSite = cc.SameSite
+	}
+	def := middleware.DefaultAuthOptions()
+	if opts.RememberCookie == "" {
+		opts.RememberCookie = def.RememberCookie
+	}
+	if opts.CookiePath == "" {
+		opts.CookiePath = def.CookiePath
+	}
+	if opts.SameSite == 0 {
+		opts.SameSite = def.SameSite
+	}
+	return opts
+}
+
+// recordAudit 写入一条操作审计日志；失败只记警告，不影响主流程。
+func (h *Handler) recordAudit(c *webman.Context, user *models.User, action, desc, subjectType string, subjectID *int64) {
+	if h.audit == nil {
+		return
+	}
+	if user == nil {
+		user = h.currentUser(c)
+	}
+	entry := services.AuditEntry{
+		Action:      action,
+		Description: desc,
+		SubjectType: subjectType,
+		SubjectID:   subjectID,
+		IP:          c.ClientIP(),
+		UserAgent:   c.Request.UserAgent(),
+	}
+	if user != nil {
+		id := user.ID
+		entry.UserID = &id
+		entry.UserName = user.Name
+	}
+	if _, err := h.audit.Record(c.Request.Context(), entry); err != nil {
+		h.logWarn("写入审计日志失败（action=%s）: %v", action, err)
+	}
+}
+
+// notify 给指定用户发送站内通知；失败只记警告，不影响主流程。
+func (h *Handler) notify(c *webman.Context, userID int64, typ, title, body, url string) {
+	if h.notifications == nil {
+		return
+	}
+	if _, err := h.notifications.Notify(c.Request.Context(), userID, typ, title, body, url); err != nil {
+		h.logWarn("发送站内通知失败（user=%d）: %v", userID, err)
+	}
+}
+
+// notifyAdmins 给全部启用管理员发送站内通知（发布、设置变更等运营事件）。
+func (h *Handler) notifyAdmins(c *webman.Context, typ, title, body, url string) {
+	if h.notifications == nil {
+		return
+	}
+	if _, err := h.notifications.NotifyAdmins(c.Request.Context(), typ, title, body, url); err != nil {
+		h.logWarn("发送管理员通知失败: %v", err)
 	}
 }

@@ -53,6 +53,25 @@ func (h *Handler) ProfilePassword(c *webman.Context) error {
 		}
 		return err
 	}
+	// 改密后撤销其他设备的登录会话与全部「记住我」令牌，仅保留当前会话。
+	if h.sessions != nil {
+		if _, err := h.sessions.RevokeByUser(ctx, user.ID, middleware.SessionTrackingID(c)); err != nil {
+			h.logWarn("改密后撤销其他会话失败（user=%d）: %v", user.ID, err)
+		}
+	}
+	if h.remember != nil {
+		if _, err := h.remember.RevokeByUser(ctx, user.ID); err != nil {
+			h.logWarn("改密后撤销记住我令牌失败（user=%d）: %v", user.ID, err)
+		}
+	}
+	if h.remember != nil {
+		if raw := middleware.RememberCookieValue(c, h.authCookieOptions()); raw != "" {
+			_ = h.remember.Revoke(ctx, raw)
+		}
+	}
+	middleware.ClearRememberCookie(c, h.authCookieOptions())
+	subjectID := user.ID
+	h.recordAudit(c, user, "password.change", "修改登录密码", "user", &subjectID)
 	h.logInfo("用户 #%d %s 修改了密码", user.ID, user.Email)
 	return h.flash(c, "/admin/profile", middleware.FlashSuccess, "密码已更新")
 }

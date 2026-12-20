@@ -109,6 +109,8 @@ func (h *Handler) CategoryStore(c *webman.Context) error {
 		}
 		return err
 	}
+	subjectID := cat.ID
+	h.recordAudit(c, h.currentUser(c), "category.create", "创建分类「"+cat.Name+"」", "category", &subjectID)
 	h.logInfo("后台创建分类 #%d「%s」", cat.ID, cat.Name)
 	return h.flash(c, "/admin/categories", middleware.FlashSuccess, fmt.Sprintf("分类「%s」已创建", cat.Name))
 }
@@ -157,6 +159,8 @@ func (h *Handler) CategoryUpdate(c *webman.Context) error {
 		}
 		return err
 	}
+	subjectID := cat.ID
+	h.recordAudit(c, h.currentUser(c), "category.update", "更新分类「"+cat.Name+"」", "category", &subjectID)
 	h.logInfo("后台更新分类 #%d「%s」", cat.ID, cat.Name)
 	return h.flash(c, "/admin/categories", middleware.FlashSuccess, "分类已更新")
 }
@@ -174,6 +178,8 @@ func (h *Handler) CategoryDestroy(c *webman.Context) error {
 	if err != nil {
 		return err
 	}
+	subjectID := id
+	h.recordAudit(c, h.currentUser(c), "category.delete", "删除分类 #"+itoa(id), "category", &subjectID)
 	h.logInfo("后台删除分类 #%d", id)
 	return h.flash(c, "/admin/categories", middleware.FlashSuccess, "分类已删除")
 }

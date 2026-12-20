@@ -271,6 +271,11 @@ func (h *Handler) ArticleStore(c *webman.Context) error {
 		}
 		return err
 	}
+	subjectID := art.ID
+	h.recordAudit(c, h.currentUser(c), "article.create", fmt.Sprintf("创建文章「%s」(%s)", art.Title, art.Status), "article", &subjectID)
+	if art.Status == models.StatusPublished {
+		h.notifyAdmins(c, "info", "文章已发布", fmt.Sprintf("文章「%s」已发布", art.Title), "/article/"+art.Slug)
+	}
 	h.logInfo("后台创建文章 #%d「%s」(status=%s)", art.ID, art.Title, art.Status)
 	return h.flash(c, "/admin/articles", middleware.FlashSuccess, fmt.Sprintf("文章「%s」已创建", art.Title))
 }
@@ -321,6 +326,11 @@ func (h *Handler) ArticleUpdate(c *webman.Context) error {
 		}
 		return err
 	}
+	subjectID := art.ID
+	h.recordAudit(c, h.currentUser(c), "article.update", fmt.Sprintf("更新文章「%s」(%s)", art.Title, art.Status), "article", &subjectID)
+	if existing.Status != models.StatusPublished && art.Status == models.StatusPublished {
+		h.notifyAdmins(c, "info", "文章已发布", fmt.Sprintf("文章「%s」已发布", art.Title), "/article/"+art.Slug)
+	}
 	h.logInfo("后台更新文章 #%d「%s」(status=%s)", art.ID, art.Title, art.Status)
 	return h.flash(c, fmt.Sprintf("/admin/articles/%d/edit", id), middleware.FlashSuccess, "文章已更新")
 }
@@ -339,6 +349,74 @@ func (h *Handler) ArticleDestroy(c *webman.Context) error {
 	if err != nil {
 		return err
 	}
-	h.logInfo("后台删除文章 #%d", id)
+	subjectID := id
+	h.recordAudit(c, h.currentUser(c), "article.delete", "将文章移入回收站 #"+itoa(id), "article", &subjectID)
+	h.logInfo("后台删除文章 #%d（移入回收站）", id)
 	return h.flash(c, "/admin/articles", middleware.FlashSuccess, "文章已删除")
+}
+
+// ArticlesTrash 展示回收站中的软删除文章。
+func (h *Handler) ArticlesTrash(c *webman.Context) error {
+	ctx := c.Request.Context()
+	page := c.QueryInt("page", 1)
+	f := services.ArticleFilter{OnlyDeleted: true, Page: page, PerPage: perPage}
+	list, err := h.articles.List(ctx, f)
+	if err != nil {
+		return err
+	}
+	base := "/admin/articles/trash"
+	pg := render.Paginate(base, list.Page, list.PerPage, list.Total)
+	if pg.Page != list.Page {
+		f.Page = pg.Page
+		list, err = h.articles.List(ctx, f)
+		if err != nil {
+			return err
+		}
+		pg = render.Paginate(base, list.Page, list.PerPage, list.Total)
+	}
+	return h.render.Admin(c, http.StatusOK, "articles_trash", render.Data{
+		"PageTitle":  "文章回收站",
+		"ActiveNav":  "articles",
+		"Articles":   list.Items,
+		"Pagination": pg,
+	})
+}
+
+// ArticleRestore 从回收站恢复文章。
+func (h *Handler) ArticleRestore(c *webman.Context) error {
+	ctx := c.Request.Context()
+	id, ok := parseID(c.Param("id"))
+	if !ok {
+		return h.flash(c, "/admin/articles/trash", middleware.FlashError, "文章不存在或未被删除")
+	}
+	art, err := h.articles.Restore(ctx, id)
+	if err != nil {
+		if errors.Is(err, services.ErrNotFound) {
+			return h.flash(c, "/admin/articles/trash", middleware.FlashError, "文章不存在或未被删除")
+		}
+		return err
+	}
+	subjectID := art.ID
+	h.recordAudit(c, h.currentUser(c), "article.restore", "从回收站恢复文章「"+art.Title+"」", "article", &subjectID)
+	h.logInfo("后台恢复文章 #%d「%s」", art.ID, art.Title)
+	return h.flash(c, "/admin/articles/trash", middleware.FlashSuccess, "文章「"+art.Title+"」已恢复")
+}
+
+// ArticleForceDelete 彻底删除回收站中的文章（不可恢复）。
+func (h *Handler) ArticleForceDelete(c *webman.Context) error {
+	ctx := c.Request.Context()
+	id, ok := parseID(c.Param("id"))
+	if !ok {
+		return h.flash(c, "/admin/articles/trash", middleware.FlashError, "文章不存在或未被删除")
+	}
+	if err := h.articles.ForceDelete(ctx, id); err != nil {
+		if errors.Is(err, services.ErrNotFound) {
+			return h.flash(c, "/admin/articles/trash", middleware.FlashError, "文章不存在或未被删除")
+		}
+		return err
+	}
+	subjectID := id
+	h.recordAudit(c, h.currentUser(c), "article.force_delete", "彻底删除回收站文章 #"+itoa(id), "article", &subjectID)
+	h.logInfo("后台彻底删除文章 #%d", id)
+	return h.flash(c, "/admin/articles/trash", middleware.FlashSuccess, "文章已彻底删除")
 }

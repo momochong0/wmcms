@@ -63,6 +63,22 @@ func (h *Handler) Dashboard(c *webman.Context) error {
 	if err != nil {
 		return err
 	}
+	// 最近审计日志（仅管理员可见）与当前用户未读通知（页面下方运营动态区）。
+	user := h.currentUser(c)
+	recentAudit := make([]models.AuditLog, 0, 6)
+	if h.audit != nil && user != nil && user.IsAdmin() {
+		recentAudit, err = h.audit.Recent(ctx, 6)
+		if err != nil {
+			return err
+		}
+	}
+	recentNotifs := make([]models.Notification, 0)
+	if user != nil && h.notifications != nil {
+		recentNotifs, err = h.notifications.ListForUser(ctx, user.ID, false, 4)
+		if err != nil {
+			return err
+		}
+	}
 
 	// 把队列任务时间转为本地时间文本，避免模板直接格式化 time.Time 指针。
 	type jobRow struct {
@@ -109,6 +125,10 @@ func (h *Handler) Dashboard(c *webman.Context) error {
 		"PublishedCount": counts[models.StatusPublished],
 		"DraftCount":     counts[models.StatusDraft],
 		"ArchivedCount":  counts[models.StatusArchived],
+		"RecentAudit":    recentAudit,
+		"RecentNotifs":   recentNotifs,
+		"RealtimeWS":     "/admin/ws?topic=admin",
+		"IsAdmin":        user != nil && user.IsAdmin(),
 		"Version":        h.version,
 	})
 }

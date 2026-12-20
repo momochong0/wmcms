@@ -76,7 +76,6 @@ func PrintHelp(w io.Writer, version string) {
 	fmt.Fprintln(w, "  start [-d] [--workers N] [--listen ADDR]   启动 HTTP 服务与队列/调度进程（默认前台）")
 	fmt.Fprintln(w, "  stop | restart | reload | status           停止、重启、平滑重载或查看运行状态")
 	fmt.Fprintln(w, "  route:list                                 列出全部已注册路由")
-	fmt.Fprintln(w, "  make:controller <Name> | make:middleware <Name>  生成脚手架")
 	fmt.Fprintln(w, "  version                                    显示版本")
 	fmt.Fprintln(w)
 	fmt.Fprintln(w, "首次使用:")
@@ -86,6 +85,8 @@ func PrintHelp(w io.Writer, version string) {
 	fmt.Fprintln(w, "环境变量:")
 	fmt.Fprintln(w, "  APP_ENV APP_DEBUG APP_URL SESSION_SECRET DATABASE_PATH RUNTIME_PATH LOG_DIR")
 	fmt.Fprintln(w, "  SESSION_PATH UPLOADS_DIR ADMIN_EMAIL ADMIN_PASSWORD ADMIN_NAME WMCMS_BASE_PATH")
+	fmt.Fprintln(w, "  CACHE_DRIVER CACHE_PATH CACHE_PREFIX CACHE_TTL")
+	fmt.Fprintln(w, "  SESSION_REMEMBER_DAYS SESSION_REMEMBER_COOKIE")
 	fmt.Fprintln(w, "  WEBMANGO_LISTEN WEBMANGO_WORKERS 覆盖监听地址与 HTTP worker 数量")
 }
 
