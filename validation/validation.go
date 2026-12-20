@@ -20,6 +20,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf8"
 )
@@ -27,8 +28,56 @@ import (
 // Rules 是「字段 -> 规则串」映射。
 type Rules map[string]string
 
+// RuleContext 是自定义校验规则收到的上下文。
+// 返回空串表示通过，返回非空文本表示该字段的校验错误。
+type RuleContext struct {
+	Field     string
+	Attribute string
+	Value     any
+	Data      map[string]any
+	Params    []string
+	Empty     bool
+}
+
+// RuleFunc 是自定义规则实现。可通过 WithRule 挂到单个校验器，或用 Extend 注册为全局规则。
+type RuleFunc func(ctx RuleContext) string
+
+var (
+	globalRulesMu sync.RWMutex
+	globalRules   = map[string]RuleFunc{}
+)
+
+// Extend 注册全局自定义规则（同名会覆盖旧实现）；适合跨服务复用的业务规则。
+func Extend(name string, fn RuleFunc) {
+	name = strings.TrimSpace(name)
+	if name == "" || fn == nil {
+		return
+	}
+	globalRulesMu.Lock()
+	globalRules[name] = fn
+	globalRulesMu.Unlock()
+}
+
+func lookupGlobalRule(name string) (RuleFunc, bool) {
+	globalRulesMu.RLock()
+	fn, ok := globalRules[name]
+	globalRulesMu.RUnlock()
+	return fn, ok
+}
+
 // Option 配置校验器行为。
 type Option func(*Validator)
+
+// WithRule 为当前校验器注册（或覆盖）一条自定义规则。
+func WithRule(name string, fn RuleFunc) Option {
+	return func(v *Validator) {
+		name = strings.TrimSpace(name)
+		if name == "" || fn == nil {
+			return
+		}
+		v.custom[name] = fn
+	}
+}
 
 // Labels 自定义字段的中文名称（用于错误文案中的 :attribute）。
 func Labels(labels map[string]string) Option {
@@ -55,7 +104,8 @@ type Validator struct {
 	rules    Rules
 	labels   map[string]string
 	messages map[string]string
-	errors   map[string]string
+	errors   Errors
+	custom   map[string]RuleFunc
 }
 
 // Make 创建校验器并立即执行校验。
@@ -65,7 +115,8 @@ func Make(data map[string]any, rules Rules, opts ...Option) *Validator {
 		rules:    rules,
 		labels:   map[string]string{},
 		messages: map[string]string{},
-		errors:   map[string]string{},
+		errors:   Errors{},
+		custom:   map[string]RuleFunc{},
 	}
 	for _, opt := range opts {
 		if opt != nil {
@@ -87,7 +138,7 @@ func StringData(data map[string]string) map[string]any {
 
 // Validate 重新执行校验并返回是否通过。
 func (v *Validator) Validate() bool {
-	v.errors = map[string]string{}
+	v.errors = Errors{}
 	for field, ruleStr := range v.rules {
 		value := v.data[field]
 		v.validateField(field, value, ruleStr)
@@ -102,8 +153,8 @@ func (v *Validator) Passes() bool { return len(v.errors) == 0 }
 func (v *Validator) Fails() bool { return len(v.errors) > 0 }
 
 // Errors 返回字段级错误消息副本。
-func (v *Validator) Errors() map[string]string {
-	out := make(map[string]string, len(v.errors))
+func (v *Validator) Errors() Errors {
+	out := make(Errors, len(v.errors))
 	for k, val := range v.errors {
 		out[k] = val
 	}
@@ -114,28 +165,38 @@ func (v *Validator) Errors() map[string]string {
 func (v *Validator) First(field string) string { return v.errors[field] }
 
 // Error 实现 error 接口（按字段名稳定排序拼接）。
-func (v *Validator) Error() string {
-	if len(v.errors) == 0 {
-		return ""
+func (v *Validator) Error() string { return v.errors.Error() }
+
+// Data 返回原始校验数据副本。
+func (v *Validator) Data() map[string]any {
+	out := make(map[string]any, len(v.data))
+	for k, val := range v.data {
+		out[k] = val
 	}
-	fields := make([]string, 0, len(v.errors))
-	for k := range v.errors {
-		fields = append(fields, k)
-	}
-	sortStrings(fields)
-	parts := make([]string, 0, len(fields))
-	for _, k := range fields {
-		parts = append(parts, k+": "+v.errors[k])
-	}
-	return strings.Join(parts, "; ")
+	return out
 }
 
-func sortStrings(s []string) {
-	for i := 1; i < len(s); i++ {
-		for j := i; j > 0 && s[j] < s[j-1]; j-- {
-			s[j], s[j-1] = s[j-1], s[j]
+// Validated 返回通过校验的字段（对应 Laravel Validator::validated）。
+// 未指定 fields 时返回全部规则字段；指定 fields 时仅返回其中声明过规则的字段。
+func (v *Validator) Validated(fields ...string) map[string]any {
+	out := map[string]any{}
+	if len(fields) == 0 {
+		for field := range v.rules {
+			if val, ok := v.data[field]; ok {
+				out[field] = val
+			}
+		}
+		return out
+	}
+	for _, field := range fields {
+		if _, declared := v.rules[field]; !declared {
+			continue
+		}
+		if val, ok := v.data[field]; ok {
+			out[field] = val
 		}
 	}
+	return out
 }
 
 func (v *Validator) label(field string) string {
@@ -163,10 +224,19 @@ func (v *Validator) addError(field, rule, msg string) {
 
 func (v *Validator) validateField(field string, value any, ruleStr string) {
 	rules := strings.Split(ruleStr, "|")
-	nullable := false
+	nullable, sometimes := false, false
 	for _, r := range rules {
-		if strings.TrimSpace(r) == "nullable" {
+		switch strings.TrimSpace(r) {
+		case "nullable":
 			nullable = true
+		case "sometimes":
+			sometimes = true
+		}
+	}
+	// sometimes：字段在数据中完全缺失时跳过整组规则（对应 Laravel 的 sometimes）。
+	if sometimes {
+		if _, present := v.data[field]; !present {
+			return
 		}
 	}
 	empty := isEmptyValue(value)
@@ -185,6 +255,7 @@ func (v *Validator) validateField(field string, value any, ruleStr string) {
 	for _, raw := range rules {
 		raw = strings.TrimSpace(raw)
 		if raw == "" || raw == "nullable" || raw == "sometimes" {
+			// 规则串里显式写出的空段与修饰规则不参与校验。
 			continue
 		}
 		name, params := parseRule(raw)
@@ -266,6 +337,12 @@ func asFloat(value any) (float64, bool) {
 
 func (v *Validator) check(field string, value any, rule string, params []string, empty bool) string {
 	attr := v.label(field)
+	if fn, ok := v.custom[rule]; ok {
+		return fn(RuleContext{Field: field, Attribute: attr, Value: value, Data: v.data, Params: params, Empty: empty})
+	}
+	if fn, ok := lookupGlobalRule(rule); ok {
+		return fn(RuleContext{Field: field, Attribute: attr, Value: value, Data: v.data, Params: params, Empty: empty})
+	}
 	switch rule {
 	case "required":
 		if empty {

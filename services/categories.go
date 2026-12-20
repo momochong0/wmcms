@@ -6,9 +6,9 @@ import (
 	"errors"
 	"strings"
 	"time"
-	"unicode/utf8"
 
 	"github.com/momochong0/wmcms/models"
+	"github.com/momochong0/wmcms/validation"
 )
 
 // Categories 提供文章分类的增删改查。
@@ -86,17 +86,22 @@ func (s *Categories) Count(ctx context.Context) (int, error) {
 }
 
 func prepareCategory(ctx context.Context, q dbtx, existingID int64, in CategoryInput) (CategoryInput, ValidationErrors, error) {
-	errs := ValidationErrors{}
 	in.Name = strings.TrimSpace(in.Name)
 	in.Description = strings.TrimSpace(in.Description)
-	if in.Name == "" {
-		errs.Add("name", "分类名称不能为空")
-	} else if utf8.RuneCountInString(in.Name) > 80 {
-		errs.Add("name", "分类名称不能超过 80 个字符")
-	}
-	if utf8.RuneCountInString(in.Description) > 500 {
-		errs.Add("description", "分类描述不能超过 500 个字符")
-	}
+	v := validation.Make(
+		map[string]any{"name": in.Name, "description": in.Description},
+		validation.Rules{
+			"name":        "required|string|max:80",
+			"description": "string|max:500",
+		},
+		validation.Labels(map[string]string{"name": "分类名称", "description": "分类描述"}),
+		validation.Messages(map[string]string{
+			"name.required":   "分类名称不能为空",
+			"name.max":        "分类名称不能超过 80 个字符",
+			"description.max": "分类描述不能超过 500 个字符",
+		}),
+	)
+	errs := v.Errors()
 	base := models.Slugify(in.Slug)
 	if base == "" {
 		base = models.Slugify(in.Name)

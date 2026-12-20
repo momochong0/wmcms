@@ -6,9 +6,9 @@ import (
 	"errors"
 	"strings"
 	"time"
-	"unicode/utf8"
 
 	"github.com/momochong0/wmcms/models"
+	"github.com/momochong0/wmcms/validation"
 )
 
 // Pages 提供独立页面的增删改查。
@@ -102,20 +102,25 @@ func (s *Pages) Count(ctx context.Context) (int, error) {
 }
 
 func preparePage(ctx context.Context, q dbtx, existingID int64, in PageInput) (PageInput, ValidationErrors, error) {
-	errs := ValidationErrors{}
 	in.Title = strings.TrimSpace(in.Title)
 	in.Status = strings.TrimSpace(in.Status)
 	if in.Status == "" {
 		in.Status = models.PageStatusDraft
 	}
-	if in.Title == "" {
-		errs.Add("title", "页面标题不能为空")
-	} else if utf8.RuneCountInString(in.Title) > maxTitleRunes {
-		errs.Add("title", "标题不能超过 200 个字符")
-	}
-	if !models.ValidPageStatus(in.Status) {
-		errs.Add("status", "未知的页面状态")
-	}
+	v := validation.Make(
+		map[string]any{"title": in.Title, "status": in.Status},
+		validation.Rules{
+			"title":  "required|string|max:200",
+			"status": "in:" + models.PageStatusDraft + "," + models.PageStatusPublished,
+		},
+		validation.Labels(map[string]string{"title": "页面标题", "status": "页面状态"}),
+		validation.Messages(map[string]string{
+			"title.required": "页面标题不能为空",
+			"title.max":      "标题不能超过 200 个字符",
+			"status.in":      "未知的页面状态",
+		}),
+	)
+	errs := v.Errors()
 	base := models.Slugify(in.Slug)
 	if base == "" {
 		base = models.Slugify(in.Title)

@@ -2,7 +2,7 @@
 
 基于 [webmango](https://github.com/momochong0/webmango) 的 Go 内容管理系统（CMS）与应用骨架，沿用 `laravel/go` 风格的工程分层（`bootstrap/`、`routes/`、`handlers/`、`services/`、`commands/`、`jobs/`、`events/`、`listeners/`、`database/`、`resources/`、`tests/`）。
 
-webmango 提供常驻内存的 HTTP/进程内核、路由、中间件、会话、模板、日志、事件与 CLI；wmcms 作为「本项目的扩展」，在它之上提供文章/分类/标签/页面、媒体库、站点设置、后台管理、SQLite 迁移、自研轻量 ORM、缓存、参数校验、队列、定时发布、记住我/会话设备管理、操作审计、站内通知与 WebSocket/SSE 实时推送等能力。
+webmango 提供常驻内存的 HTTP/进程内核、路由、中间件、会话、模板、日志、事件与 CLI；wmcms 作为「本项目的扩展」，在它之上提供文章/分类/标签/页面、媒体库、站点设置、后台管理、SQLite 迁移、自研轻量 ORM、缓存、可扩展参数校验与表单请求、队列、定时发布、记住我/会话设备管理、操作审计、站内通知、WebSocket/SSE 实时推送，以及零 Node 依赖的前端资源清单构建与 Inertia 协议适配等能力。
 
 ## 快速开始
 
@@ -34,16 +34,16 @@ go build -o wmcms.exe ./cmd/wmcms
 cmd/wmcms/              可执行入口（匿名导入 processes，调用 wmcms.Run）
 wmcms.go                根包：CLI 分发 Run/Dispatch（应用命令 + 委托 webmango）
 bootstrap/              应用装配：定位根目录、加载 .env、打开 DB、注册服务/路由/处理器
-commands/               应用命令（安装/迁移/种子/用户/队列/缓存/会话/媒体/生成器）
-config/                 13 份 YAML 配置（app/server/log/middleware/exception/session/
-                        static/view/process/database/cms/cache/queue）
+commands/               应用命令（安装/迁移/种子/用户/队列/缓存/会话/媒体/前端构建/生成器）
+config/                 14 份 YAML 配置（app/server/log/middleware/exception/session/
+                        static/view/process/database/cms/cache/queue/frontend）
 routes/                 路由声明：web / api / admin 与统一 Fallback
 handlers/
   site/                 前台页面、Feed、Sitemap、Robots、媒体读取
   api/                  /api/v1 JSON 接口
   admin/                后台管理（登录、仪表盘、文章/回收站、分类、页面、媒体、设置、资料、
                         审计日志、通知中心、登录会话）
-  render/               页头 + 页面 + 页脚布局拼接、公共模板数据、未读通知数、分页
+  render/               页头 + 页面 + 页脚布局拼接、公共模板数据、Inertia 协商与 data-page 注入、分页
 middleware/             安全响应头、CSRF、登录认证与「记住我」、会话跟踪校验、管理员权限、Flash
 services/               业务层：认证、文章、分类、标签、页面、设置、媒体、队列、
                         会话跟踪、记住我、操作审计、站内通知
@@ -55,7 +55,9 @@ database/
                         audit_logs/notifications 与 articles.deleted_at）
   seeders/              中文示例内容（4 分类、6 标签、7 文章、3 页面）
 cache/                  memory / file / database(SQLite) 缓存驱动与 Manager
-validation/             Laravel 风格参数校验（中文默认消息）
+validation/             Laravel 风格参数校验、可扩展规则（Extend/WithRule）、FormRequest 抽象与中文消息
+assets/                 前端资源清单解析（兼容 Vite manifest）、回退前缀与零 Node 依赖的 assets:build
+inertia/                纯协议 Inertia 适配（X-Inertia 协商、版本冲突 409、部分刷新、data-page 注入）
 realtime/               进程内 Pub/Sub Hub、WebSocket 与 SSE 传输
 events/ listeners/      领域事件、监听器（审计/实时广播等副作用）
 jobs/                   队列任务定义与处理器（article.publish）
@@ -64,7 +66,7 @@ processes/              webmango 自定义进程（queue、schedule）
 resources/
   embed.go              内嵌并释放默认模板与静态资源（不覆盖已有文件）
   views/public|admin/   模板（后台含回收站、审计、通知、会话页面）
-  public/static/        site.css / admin.css / admin.js（后台实时 WS 订阅与通知渲染）
+  public/static/        site.css / admin.css / admin.js（后台实时 WS 订阅与通知渲染）；build/ 为构建产物（已忽略）
 tests/feature/          HTTP 端到端测试（公开站点、API、后台、认证、会话、实时等）
 storage/                运行时生成：SQLite 数据库与上传文件（已忽略）
 runtime/                运行时生成：日志、会话、缓存、PID（已忽略）
@@ -86,6 +88,7 @@ runtime/                运行时生成：日志、会话、缓存、PID（已�
 | `session:cleanup` | 清理过期/撤销的登录会话与过期的「记住我」令牌 |
 | `cache:clear` / `cache:stats` | 清空缓存 / 查看缓存驱动、前缀、默认 TTL 与条目数 |
 | `media:prune [--dry-run]` | 清理上传目录中未登记的孤立图片并统计缺失文件记录 |
+| `assets:build [--source DIR] [--output DIR] [--manifest FILE]` | 构建前端资源：按内容哈希输出并生成兼容 Vite 的 `manifest.json`（默认读取 `config/frontend.yaml`） |
 | `queue:work [--once] [--queue NAME] [--sleep DURATION]` | 消费队列；`--once` 最多处理一条后退出 |
 | `queue:stats` / `queue:failed [--page] [--per-page]` | 查看队列统计 / 分页查看失败任务 |
 | `queue:retry --id ID \| --all` | 重新入队单条或全部失败任务（清零尝试次数） |
@@ -109,6 +112,10 @@ runtime/                运行时生成：日志、会话、缓存、PID（已�
 | `CACHE_DRIVER` / `CACHE_PATH` | `file` / `runtime/cache` | 缓存驱动（`memory`/`file`/`database`）与文件缓存目录 |
 | `CACHE_PREFIX` / `CACHE_TTL` | `wmcms:` / `300` | 缓存键前缀与默认过期秒数（`0` 为永不过期） |
 | `SESSION_REMEMBER_DAYS` / `SESSION_REMEMBER_COOKIE` | `30` / `wmcms_remember` | 「记住我」有效天数与 Cookie 名 |
+| `FRONTEND_SOURCE_DIR` / `FRONTEND_OUTPUT_DIR` / `FRONTEND_MANIFEST` | `resources/public/static` / `.../build` / `.../build/manifest.json` | 前端资源源目录、哈希输出目录与清单文件路径 |
+| `FRONTEND_BASE_URL` / `FRONTEND_FALLBACK_URL` | `/static/build` / `/static` | 清单资源 URL 前缀与无清单/未命中时的回退前缀 |
+| `FRONTEND_DEV_SERVER` | 空 | 可选开发服务器地址（如 `http://localhost:5173`），非空时将资源 URL 指向它 |
+| `FRONTEND_VERSION` / `FRONTEND_INERTIA` / `FRONTEND_INERTIA_ROOT` | 空 / `true` / `app` | Inertia 资源版本覆盖（空则清单哈希，再回退 `dev`）、协议开关与首屏根节点 id |
 | `DATABASE_PATH` | `storage/database.sqlite` | SQLite 文件路径 |
 | `UPLOADS_DIR` | `storage/uploads` | 媒体库上传目录 |
 | `RUNTIME_PATH` / `LOG_DIR` / `SESSION_PATH` | `runtime` 及其子目录 | 运行时、日志、文件会话目录 |
@@ -161,7 +168,9 @@ runtime/                运行时生成：日志、会话、缓存、PID（已�
 - 缓存：`cache.Manager` 支持 `memory`（单进程）、`file`（目录原子写，多进程共享）、`database`（SQLite `cache` 表，依赖迁移），统一 JSON 序列化、键前缀与 TTL；支持 `Remember[T]`、`Increment`、`Forget`、`Flush`、`Count`，站点设置读取缓存 `settings:all` 并在写入后失效。
 - 实时：`realtime.Hub` 为进程内主题 Pub/Sub（`public`、`admin`、`user:<id>`），监听器将文章/用户/设置/通知等事件广播到对应主题；`/ws`、`/admin/ws` 走 WebSocket，`/api/v1/stream` 走 SSE。
 - 轻量 ORM：`database/orm` 提供泛型 `Repository[T]` 与 `Query`（条件、排序、分页、计数、软删除、字段映射与钩子），业务服务统一经 ORM 访问表结构，未引入第三方 ORM 依赖。
-- 参数校验：`validation` 包提供 Laravel 风格规则与中文默认消息，便于新业务表单复用；当前后台既有表单仍保留服务层 `ValidationErrors` 行为。
+- 参数校验：`validation` 包提供 Laravel 风格规则与中文默认消息，支持全局 `Extend`、局部 `WithRule`、`Labels`/`Messages`、`nullable`/`sometimes` 与 `Validated`；`Form`/`NewRequest` 提供带授权（`ErrUnauthorized`）的表单请求抽象。业务服务的 `services.ValidationErrors` 是 `validation.Errors` 的类型别名，密码/文章/分类/页面/设置校验统一改用 `validation.Make` 并保持既有中文错误文案。
+- 前端资源：`assets` 包按 `config/frontend.yaml` 加载兼容 Vite 的 `manifest.json`（缺失时回退 `/static/<资源名>`），支持 `Styles`/`Scripts` 依赖与去重、`DevServer` 覆盖；`assets:build` 无 Node 依赖地为 `resources/public/static` 生成内容哈希副本与清单并清理失效旧文件。
+- Inertia 协议：`inertia` 包处理 `X-Inertia`/`X-Inertia-Version`（GET 版本冲突返回 `409` + `X-Inertia-Location`）、`X-Inertia-Partial-Component/Data/Except` 部分刷新；`handlers/render` 对普通浏览器注入 `#app` 的 `data-page` 并设置 `Vary: X-Inertia`，对 Inertia 请求返回页面 JSON（带 `X-Inertia: true`，组件名默认 `public/<page>`、`admin/<page>`、`auth/<page>`，可用 `InertiaComponent` 覆盖）。默认模板通过 `.Styles`/`.Scripts` 输出资源链接。
 - CLI 生成器：`make:*` 可生成模型、服务、命令、队列任务、事件监听器、迁移、端到端测试、处理器与中间件骨架，生成 Go 代码自动 `go/format`。
 
 ## 队列与定时发布
@@ -181,6 +190,7 @@ runtime/                运行时生成：日志、会话、缓存、PID（已�
 - `config/queue.yaml`：队列名、最大尝试次数、退避基数 `retry_delay_seconds`、封顶 `max_backoff_seconds`、轮询间隔与失败任务保留天数。
 - `config/middleware.yaml` 全局中间件顺序：`security_headers`、`static`、`cors`、`access_log`、`body_limit`。
 - `config/view.yaml` 的视图目录为 `resources/views`；模板采用「header + page + footer」三段分别渲染后拼接，模板函数仅提供 `json/upper/lower/title/join/date/safeHTML`。
+- `config/frontend.yaml`：`source_dir`、`output_dir`、`manifest`、`base_url`、`fallback_url`、`dev_server`、`version` 与 `inertia.enabled`/`inertia.root_id`；渲染器通过 `render.New(..., render.WithAssets(...), render.WithFrontendVersion(...), render.WithInertia(...), render.WithInertiaRootID(...))` 接入，资源版本为空时按清单哈希 → `dev` 回退。
 - `resources.Ensure` 会把内嵌的默认模板与静态资源补全到 `resources/views` 与 `resources/public/static`（已存在的文件不覆盖，便于定制主题）。
 - 上传与数据库默认位于 `storage/`，文件缓存默认位于 `runtime/cache`，可在配置或环境变量中覆盖。
 
@@ -197,11 +207,11 @@ gofmt -l .
 - `bootstrap`：`.env` 解析与不覆盖既有变量、`BasePath`；
 - `models`：slug 生成/哈希回退、状态与角色辅助方法；
 - `database`：迁移/幂等/状态/回滚、示例种子幂等、轻量 ORM 仓库与字符串主键等；
-- `cache` / `validation` / `realtime`：三种缓存驱动、校验规则与消息、Hub 发布订阅与主题逻辑；
-- `services`：密码哈希与校验、用户生命周期、队列成功/指数退避/失败/panic/清理与失败任务管理、文章软删除、会话跟踪与空闲超时、记住我令牌轮换/撤销/清理、审计筛选分页与清理、通知已读与越权、媒体清理；
-- `commands`：命令注册与帮助、参数解析、随机密码、安装/迁移/种子/用户/队列/缓存/会话/媒体命令、各 `make:*` 生成器输出与 `--force`/非法名称处理；
+- `cache` / `validation` / `assets` / `inertia` / `realtime`：三种缓存驱动、校验规则与消息、`Errors`/`Form` 抽象与自定义规则、资源清单/回退/构建清理、Inertia 协商/部分刷新/注入与 Hub 发布订阅与主题逻辑；
+- `services`：密码哈希与校验、用户生命周期、队列成功/指数退避/失败/panic/清理与失败任务管理、文章软删除、会话跟踪与空闲超时、记住我令牌轮换/撤销/清理、审计筛选分页与清理、通知已读与越权、媒体清理，以及校验迁移后的文案与数值边界（如 `posts_per_page`）；
+- `commands`：命令注册与帮助、参数解析、随机密码、安装/迁移/种子/用户/队列/缓存/会话/媒体/前端构建命令、各 `make:*` 生成器输出与 `--force`/非法名称处理；
 - 根包：CLI 分发（help、worker 模式、框架命令委托、应用命令拦截与绝对路径 base）；
-- `tests/feature`：以临时目录隔离数据库/运行时/会话/缓存/上传，使用 `httptest.NewRecorder` 直接驱动 `app.ServeHTTP`，覆盖公开站点、Feed/Sitemap/Robots/静态资源、API、登录/CSRF/权限/退出、记住我自动登录与令牌轮换、会话列表与强制下线、分类/文章/页面/设置 CRUD、回收站恢复与彻底删除、操作审计、通知中心、媒体上传与访问、修改密码、定时发布、SSE 与真实 WebSocket 升级广播。
+- `tests/feature`：以临时目录隔离数据库/运行时/会话/缓存/上传，使用 `httptest.NewRecorder` 直接驱动 `app.ServeHTTP`，覆盖公开站点、Feed/Sitemap/Robots/静态资源、API、登录/CSRF/权限/退出、记住我自动登录与令牌轮换、会话列表与强制下线、分类/文章/页面/设置 CRUD、回收站恢复与彻底删除、操作审计、通知中心、媒体上传与访问、修改密码、定时发布、SSE 与真实 WebSocket 升级广播、Inertia JSON/版本冲突/部分刷新与清单资源 URL。
 
 > feature 测试与命令测试会调用 `webman.BuildApp`（替换进程级全局配置/容器/日志），因此不要在这些包中使用 `t.Parallel()`。
 
@@ -216,7 +226,7 @@ gofmt -l .
 | Migration / Seeder | `database/migrations`、`database/seeders`，由 `migrate*` 与 `db:seed` 驱动 |
 | Queue Job / Scheduler | `jobs`、`services.Queue`（SQLite 队列 + 失败管理）、`schedule.Kernel` + `processes` 自定义进程 |
 | Events / Listeners / Broadcast | `events`、`listeners`、`realtime`（事件广播到 WS/SSE 主题） |
-| Cache / Validation / Auth 扩展 | `cache`（三驱动）、`validation`、`services.Remember`/`Sessions`/`Audit`/`Notifications` |
+| Cache / Validation / Frontend 扩展 | `cache`（三驱动）、`validation`（规则 + FormRequest）、`assets`（清单/构建）、`inertia`（协议适配）、`services.Remember`/`Sessions`/`Audit`/`Notifications` |
 | Artisan 生成器 | `make:*` 命令生成模型/服务/命令/任务/监听器/迁移/测试/处理器/中间件 |
 | Blade 模板 | `resources/views` + webmango 模板引擎（三段拼接布局） |
 | Feature Tests | `tests/feature`（进程内 HTTP 测试 + 真实 WS 升级测试，无需外部服务） |

@@ -11,6 +11,7 @@ import (
 
 	"github.com/momochong0/webmango/go/webman"
 
+	"github.com/momochong0/wmcms/assets"
 	"github.com/momochong0/wmcms/cache"
 	"github.com/momochong0/wmcms/database"
 	"github.com/momochong0/wmcms/handlers/admin"
@@ -109,6 +110,20 @@ func Setup(rt *webman.Runtime) error {
 		return fmt.Errorf("释放默认资源失败: %w", err)
 	}
 
+	// 1b. 解析前端资源清单（兼容 Vite manifest.json；缺失时回退到 /static 前缀）。
+	frontendResolver, err := assets.Load(assets.Config{
+		BasePath:     base,
+		ManifestPath: cfg.String("frontend.manifest", assets.DefaultManifestPath),
+		SourceDir:    cfg.String("frontend.source_dir", assets.DefaultSourceDir),
+		BaseURL:      cfg.String("frontend.base_url", assets.DefaultBaseURL),
+		FallbackURL:  cfg.String("frontend.fallback_url", assets.DefaultFallbackURL),
+		DevServer:    cfg.String("frontend.dev_server", ""),
+	})
+	if err != nil {
+		return fmt.Errorf("加载前端资源清单失败: %w", err)
+	}
+	webman.Set(frontendResolver)
+
 	// 2. 打开 SQLite 数据库。
 	dbPath := database.ResolvePath(base, cfg.String("database.path", "storage/database.sqlite"))
 	db, err := database.Open(dbPath)
@@ -197,9 +212,18 @@ func Setup(rt *webman.Runtime) error {
 	webman.Set(hub)
 	webman.Set(realtimeHandler)
 
-	// 7. 视图渲染器与处理器。
+	// 7. 视图渲染器与处理器（前端资源 URL、Inertia 版本与协议开关来自 config/frontend.yaml）。
 	viewDir := cfg.String("view.dir", "resources/views")
-	renderer := render.New(base, viewDir, !cfg.Bool("app.debug", false), settings, pages, notifications)
+	frontendVersion := strings.TrimSpace(cfg.String("frontend.version", ""))
+	if frontendVersion == "" {
+		frontendVersion = frontendResolver.Version()
+	}
+	renderer := render.New(base, viewDir, !cfg.Bool("app.debug", false), settings, pages, notifications,
+		render.WithAssets(frontendResolver),
+		render.WithFrontendVersion(frontendVersion),
+		render.WithInertia(cfg.Bool("frontend.inertia.enabled", true)),
+		render.WithInertiaRootID(cfg.String("frontend.inertia.root_id", "app")),
+	)
 	webman.Set(renderer)
 
 	webman.Set(site.New(renderer, articles, categories, tags, pages, settings, media, logger))

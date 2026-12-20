@@ -7,9 +7,10 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"sort"
 	"strings"
 	"time"
+
+	"github.com/momochong0/wmcms/validation"
 )
 
 // 常见业务错误。HTTP 层可通过 errors.Is 将其映射为合适的响应。
@@ -22,32 +23,10 @@ var (
 	ErrForbidden          = errors.New("没有权限执行该操作")
 )
 
-// ValidationErrors 保存字段级校验错误（字段名 -> 提示信息）。
-type ValidationErrors map[string]string
-
-// Add 添加字段错误（同一字段只保留第一条）。
-func (v ValidationErrors) Add(field, msg string) {
-	if _, ok := v[field]; !ok {
-		v[field] = msg
-	}
-}
-
-// HasErrors 判断是否存在校验错误。
-func (v ValidationErrors) HasErrors() bool { return len(v) > 0 }
-
-// Error 实现 error 接口，按字段名排序拼接错误信息。
-func (v ValidationErrors) Error() string {
-	keys := make([]string, 0, len(v))
-	for k := range v {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	parts := make([]string, 0, len(keys))
-	for _, k := range keys {
-		parts = append(parts, k+": "+v[k])
-	}
-	return strings.Join(parts, "; ")
-}
+// ValidationErrors 是业务层统一使用的字段级校验错误。
+// 它是 validation.Errors 的类型别名，使校验器、服务与 HTTP 处理器共享同一种错误表示，
+// 可用 errors.As(err, &services.ValidationErrors{}) 或 errors.As(err, &validation.Errors{}) 提取。
+type ValidationErrors = validation.Errors
 
 // dbtx 抽象 *sql.DB 与 *sql.Tx 的公共方法，便于在同一套函数里复用查询逻辑。
 type dbtx interface {

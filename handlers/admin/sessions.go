@@ -36,7 +36,7 @@ func (h *Handler) SessionsIndex(c *webman.Context) error {
 			return err
 		}
 		for _, s := range list {
-			rows = append(rows, services.SessionRow{Session: s, UserName: user.Name, UserEmail: user.Email})
+			rows = append(rows, services.SessionRow{Session: s})
 		}
 	}
 	for i := range rows {

@@ -7,9 +7,9 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	"unicode/utf8"
 
 	"github.com/momochong0/wmcms/cache"
+	"github.com/momochong0/wmcms/validation"
 )
 
 const settingsCacheKey = "settings:all"
@@ -122,50 +122,55 @@ func (s *Settings) Int(ctx context.Context, key string, def int) int {
 	return n
 }
 
+// settingRules 与 settingMessages 将站点设置的字段约束声明为校验规则，
+// 文案保持后台表单与既有测试依赖的中文提示。
+var settingRules = map[string]string{
+	"site_title":       "required|string|max:80",
+	"site_tagline":     "string|max:160",
+	"site_description": "string|max:300",
+	"site_keywords":    "string|max:200",
+	"footer_text":      "string|max:300",
+	"contact_email":    "email",
+	"icp_record":       "string|max:100",
+	"default_author":   "string|max:60",
+	"posts_per_page":   "required|integer|between:1,50",
+}
+
+var settingMessages = map[string]string{
+	"site_title.required":     "站点标题不能为空",
+	"site_title.max":          "站点标题不能超过 80 个字符",
+	"site_tagline.max":        "站点副标题不能超过 160 个字符",
+	"site_description.max":    "站点描述不能超过 300 个字符",
+	"site_keywords.max":       "SEO 关键词不能超过 200 个字符",
+	"footer_text.max":         "页脚文案不能超过 300 个字符",
+	"contact_email.email":     "联系邮箱格式不正确",
+	"icp_record.max":          "备案号不能超过 100 个字符",
+	"default_author.max":      "默认作者名不能超过 60 个字符",
+	"posts_per_page.required": "每页文章数必须是 1–50 之间的整数",
+	"posts_per_page.integer":  "每页文章数必须是 1–50 之间的整数",
+	"posts_per_page.between":  "每页文章数必须是 1–50 之间的整数",
+}
+
 func validateSetting(key, value string) string {
-	switch key {
-	case "site_title":
-		if strings.TrimSpace(value) == "" {
-			return "站点标题不能为空"
-		}
-		if utf8.RuneCountInString(value) > 80 {
-			return "站点标题不能超过 80 个字符"
-		}
-	case "site_tagline":
-		if utf8.RuneCountInString(value) > 160 {
-			return "站点副标题不能超过 160 个字符"
-		}
-	case "site_description":
-		if utf8.RuneCountInString(value) > 300 {
-			return "站点描述不能超过 300 个字符"
-		}
-	case "site_keywords":
-		if utf8.RuneCountInString(value) > 200 {
-			return "SEO 关键词不能超过 200 个字符"
-		}
-	case "footer_text":
-		if utf8.RuneCountInString(value) > 300 {
-			return "页脚文案不能超过 300 个字符"
-		}
-	case "contact_email":
-		if value != "" && !validateEmail(value) {
-			return "联系邮箱格式不正确"
-		}
-	case "icp_record":
-		if utf8.RuneCountInString(value) > 100 {
-			return "备案号不能超过 100 个字符"
-		}
-	case "default_author":
-		if utf8.RuneCountInString(value) > 60 {
-			return "默认作者名不能超过 60 个字符"
-		}
-	case "posts_per_page":
-		n, err := strconv.Atoi(strings.TrimSpace(value))
-		if err != nil || n < 1 || n > 50 {
-			return "每页文章数必须是 1–50 之间的整数"
+	rule, ok := settingRules[key]
+	if !ok {
+		return ""
+	}
+	value = strings.TrimSpace(value)
+	data := map[string]any{key: value}
+	// posts_per_page 是整数设置：先转换为 int，才能让 integer/between 按数值比较，
+	// 否则 between 会退化为字符串长度校验（例如 "999" 会被误判为合法）。
+	if key == "posts_per_page" {
+		if n, err := strconv.Atoi(value); err == nil {
+			data[key] = n
 		}
 	}
-	return ""
+	v := validation.Make(
+		data,
+		validation.Rules{key: rule},
+		validation.Messages(settingMessages),
+	)
+	return v.First(key)
 }
 
 // SetMany 校验并保存多项设置（仅允许 SettingKeys 中的键），保存后失效设置缓存。

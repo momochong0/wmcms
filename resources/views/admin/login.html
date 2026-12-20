@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex,nofollow">
   <title>登录 · {{ index .Site "site_title" }}</title>
-  <link rel="stylesheet" href="/static/admin.css">
+  {{ range .Styles }}<link rel="stylesheet" href="{{ . }}">{{ end }}
 </head>
 <body class="login-body">
 <main class="login-card">

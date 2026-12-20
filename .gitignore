@@ -15,6 +15,9 @@
 /storage/*
 !/storage/.gitkeep
 
+# 前端构建产物（assets:build 生成）
+/resources/public/static/build/
+
 # SQLite 文件（无论放在哪里）
 *.sqlite
 *.sqlite-shm

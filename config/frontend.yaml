@@ -1,0 +1,18 @@
+# 前端资源与 Inertia 协议配置（零 Node 依赖：assets:build 生成带内容哈希的清单）
+# 源目录与输出目录均相对应用根目录；输出目录位于源目录内时构建会自动跳过。
+source_dir: ${FRONTEND_SOURCE_DIR:resources/public/static}
+output_dir: ${FRONTEND_OUTPUT_DIR:resources/public/static/build}
+# 兼容 Vite 的 manifest.json；缺失时页面回退到 fallback_url/<资源名>（默认 /static）
+manifest: ${FRONTEND_MANIFEST:resources/public/static/build/manifest.json}
+# 清单内 file 字段的资源 URL 前缀（输出目录需可由站点静态中间件访问）
+base_url: ${FRONTEND_BASE_URL:/static/build}
+# 清单缺失或未命中条目时的回退前缀
+fallback_url: ${FRONTEND_FALLBACK_URL:/static}
+# 可选：开发服务器地址（如 http://localhost:5173）；非空时所有资源 URL 改指向它
+dev_server: ${FRONTEND_DEV_SERVER:}
+# 可选：Inertia 资源版本覆盖；为空时取清单内容哈希，仍为空则使用 dev
+version: ${FRONTEND_VERSION:}
+# Inertia 协议：X-Inertia JSON 响应、版本冲突 409、部分刷新与 HTML data-page 注入
+inertia:
+  enabled: ${FRONTEND_INERTIA:true}
+  root_id: ${FRONTEND_INERTIA_ROOT:app}

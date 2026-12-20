@@ -1,6 +1,6 @@
     </div>
   </div>
 </div>
-<script src="/static/admin.js" defer></script>
+{{ range .Scripts }}<script src="{{ . }}" defer></script>{{ end }}
 </body>
 </html>

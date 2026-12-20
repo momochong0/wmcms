@@ -12,7 +12,7 @@
   <meta property="og:description" content="{{ .MetaDescription }}">
   <meta property="og:type" content="{{ if .Article }}article{{ else }}website{{ end }}">
   <link rel="alternate" type="application/rss+xml" title="{{ index .Site "site_title" }} RSS" href="/feed.xml">
-  <link rel="stylesheet" href="/static/site.css">
+  {{ range .Styles }}<link rel="stylesheet" href="{{ . }}">{{ end }}
 </head>
 <body>
 <a class="skip-link" href="#main">跳到正文</a>

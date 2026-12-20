@@ -10,13 +10,12 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
-	"net/mail"
 	"strconv"
 	"strings"
 	"time"
-	"unicode/utf8"
 
 	"github.com/momochong0/wmcms/models"
+	"github.com/momochong0/wmcms/validation"
 )
 
 // 密码哈希参数：PBKDF2-HMAC-SHA256。
@@ -99,22 +98,26 @@ func scanUser(sc interface{ Scan(dest ...any) error }) (*models.User, error) {
 	return &u, nil
 }
 
-func validateEmail(email string) bool {
-	addr, err := mail.ParseAddress(email)
-	if err != nil {
-		return false
+// passwordRule 是用户密码统一规则（校验器内置 min/max 按字符数计算）。
+const passwordRule = "required|string|min:8|max:128"
+
+// passwordMessages 保持服务层既有的中文密码提示。
+func passwordMessages(field string) map[string]string {
+	return map[string]string{
+		field + ".required": "密码至少需要 8 位",
+		field + ".string":   "密码至少需要 8 位",
+		field + ".min":      "密码至少需要 8 位",
+		field + ".max":      "密码长度不能超过 128 位",
 	}
-	return addr.Address == email && strings.Contains(email, "@")
 }
 
 func validatePassword(password string) string {
-	if utf8.RuneCountInString(password) < 8 {
-		return "密码至少需要 8 位"
-	}
-	if len(password) > 128 {
-		return "密码长度不能超过 128 位"
-	}
-	return ""
+	v := validation.Make(
+		map[string]any{"password": password},
+		validation.Rules{"password": passwordRule},
+		validation.Messages(passwordMessages("password")),
+	)
+	return v.First("password")
 }
 
 // Login 校验邮箱与密码；成功后更新最后登录时间。
@@ -150,32 +153,39 @@ func (s *Auth) Login(ctx context.Context, email, password string) (*models.User,
 
 // CreateUser 创建用户并返回实体。密码以 PBKDF2 哈希存储。
 func (s *Auth) CreateUser(ctx context.Context, name, email, password, role string) (*models.User, error) {
-	errs := ValidationErrors{}
 	name = strings.TrimSpace(name)
 	email = strings.ToLower(strings.TrimSpace(email))
 	role = strings.TrimSpace(role)
 	if role == "" {
 		role = models.RoleEditor
 	}
-	if name == "" {
-		errs.Add("name", "姓名不能为空")
-	} else if utf8.RuneCountInString(name) > 60 {
-		errs.Add("name", "姓名不能超过 60 个字符")
+	messages := passwordMessages("password")
+	for k, v := range map[string]string{
+		"name.required":  "姓名不能为空",
+		"name.string":    "姓名不能为空",
+		"name.max":       "姓名不能超过 60 个字符",
+		"email.required": "邮箱不能为空",
+		"email.email":    "邮箱格式不正确",
+		"email.max":      "邮箱格式不正确",
+		"role.in":        "角色只能是 admin 或 editor",
+	} {
+		messages[k] = v
 	}
-	if email == "" {
-		errs.Add("email", "邮箱不能为空")
-	} else if len(email) > 120 || !validateEmail(email) {
-		errs.Add("email", "邮箱格式不正确")
+	v := validation.Make(
+		map[string]any{"name": name, "email": email, "password": password, "role": role},
+		validation.Rules{
+			"name":     "required|string|max:60",
+			"email":    "required|email|max:120",
+			"password": passwordRule,
+			"role":     "in:" + models.RoleAdmin + "," + models.RoleEditor,
+		},
+		validation.Labels(map[string]string{"name": "姓名", "email": "邮箱", "password": "密码", "role": "角色"}),
+		validation.Messages(messages),
+	)
+	if v.Fails() {
+		return nil, v.Errors()
 	}
-	if msg := validatePassword(password); msg != "" {
-		errs.Add("password", msg)
-	}
-	if !models.ValidRole(role) {
-		errs.Add("role", "角色只能是 admin 或 editor")
-	}
-	if errs.HasErrors() {
-		return nil, errs
-	}
+	errs := ValidationErrors{}
 	var one int
 	err := s.db.QueryRowContext(ctx, `SELECT 1 FROM users WHERE email = ?`, email).Scan(&one)
 	if err == nil {
@@ -277,15 +287,19 @@ func (s *Auth) SetPasswordByEmail(ctx context.Context, email, newPassword string
 
 // ChangePassword 校验当前密码后修改用户密码。
 func (s *Auth) ChangePassword(ctx context.Context, userID int64, currentPassword, newPassword string) error {
-	errs := ValidationErrors{}
-	if currentPassword == "" {
-		errs.Add("current_password", "请输入当前密码")
-	}
-	if msg := validatePassword(newPassword); msg != "" {
-		errs.Add("password", msg)
-	}
-	if errs.HasErrors() {
-		return errs
+	messages := passwordMessages("password")
+	messages["current_password.required"] = "请输入当前密码"
+	v := validation.Make(
+		map[string]any{"current_password": currentPassword, "password": newPassword},
+		validation.Rules{
+			"current_password": "required",
+			"password":         passwordRule,
+		},
+		validation.Labels(map[string]string{"current_password": "当前密码", "password": "密码"}),
+		validation.Messages(messages),
+	)
+	if v.Fails() {
+		return v.Errors()
 	}
 	var hash string
 	err := s.db.QueryRowContext(ctx, `SELECT password_hash FROM users WHERE id = ?`, userID).Scan(&hash)

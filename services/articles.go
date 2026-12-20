@@ -15,6 +15,7 @@ import (
 
 	"github.com/momochong0/wmcms/events"
 	"github.com/momochong0/wmcms/models"
+	"github.com/momochong0/wmcms/validation"
 )
 
 const (
@@ -311,21 +312,36 @@ func (s *Articles) GetPublishedBySlug(ctx context.Context, slug string) (*models
 // prepareArticle 校验并规范化文章输入（包括 slug 唯一性与发布时间规则）。
 // 必须传入事务或 *sql.DB 以执行唯一性查询。
 func (s *Articles) prepareArticle(ctx context.Context, q dbtx, existing *models.Article, in ArticleInput) (ArticleInput, ValidationErrors, error) {
-	errs := ValidationErrors{}
 	in.Title = strings.TrimSpace(in.Title)
-	if in.Title == "" {
-		errs.Add("title", "标题不能为空")
-	} else if utf8.RuneCountInString(in.Title) > maxTitleRunes {
-		errs.Add("title", "标题不能超过 200 个字符")
-	}
-
 	in.Status = strings.TrimSpace(in.Status)
 	if in.Status == "" {
 		in.Status = models.StatusDraft
 	}
-	if !models.ValidArticleStatus(in.Status) {
-		errs.Add("status", "未知的文章状态")
-	}
+	in.CoverImage = strings.TrimSpace(in.CoverImage)
+
+	// 标题、状态与封面图统一走校验器；封面图使用局部自定义规则，保持原有中文提示。
+	v := validation.Make(
+		map[string]any{"title": in.Title, "status": in.Status, "cover_image": in.CoverImage},
+		validation.Rules{
+			"title":       "required|string|max:200",
+			"status":      "in:" + strings.Join(models.ArticleStatuses, ","),
+			"cover_image": "media_url",
+		},
+		validation.Labels(map[string]string{"title": "标题", "status": "文章状态", "cover_image": "封面图"}),
+		validation.Messages(map[string]string{
+			"title.required": "标题不能为空",
+			"title.max":      "标题不能超过 200 个字符",
+			"status.in":      "未知的文章状态",
+		}),
+		validation.WithRule("media_url", func(rc validation.RuleContext) string {
+			s, _ := rc.Value.(string)
+			if s != "" && !mediaURLPattern.MatchString(s) {
+				return "封面图必须来自媒体库（/media/ 下的图片）"
+			}
+			return ""
+		}),
+	)
+	errs := v.Errors()
 
 	// slug：显式填写时以填写内容为准（自动规范化），否则从标题生成。
 	slugRaw := strings.TrimSpace(in.Slug)
@@ -351,11 +367,6 @@ func (s *Articles) prepareArticle(ctx context.Context, q dbtx, existing *models.
 		in.Excerpt = deriveExcerpt(in.Body)
 	} else if utf8.RuneCountInString(in.Excerpt) > maxExcerptRunes {
 		in.Excerpt = truncateRunes(in.Excerpt, maxExcerptRunes)
-	}
-
-	in.CoverImage = strings.TrimSpace(in.CoverImage)
-	if in.CoverImage != "" && !mediaURLPattern.MatchString(in.CoverImage) {
-		errs.Add("cover_image", "封面图必须来自媒体库（/media/ 下的图片）")
 	}
 
 	if in.CategoryID != nil {

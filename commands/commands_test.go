@@ -61,7 +61,7 @@ func TestRegistryAndHelp(t *testing.T) {
 	want := []string{
 		"install", "migrate", "migrate:status", "migrate:rollback", "db:seed",
 		"user:create", "user:password", "queue:work", "schedule:run", "schedule:list",
-		"about", "user:list", "key:generate", "session:cleanup", "cache:clear", "cache:stats", "media:prune",
+		"about", "user:list", "key:generate", "session:cleanup", "cache:clear", "cache:stats", "media:prune", "assets:build",
 		"queue:stats", "queue:failed", "queue:retry", "queue:forget", "queue:flush",
 		"make:model", "make:service", "make:command", "make:job", "make:listener",
 		"make:migration", "make:test", "make:controller", "make:middleware",
@@ -89,7 +89,7 @@ func TestRegistryAndHelp(t *testing.T) {
 	var buf bytes.Buffer
 	PrintHelp(&buf, "")
 	help := buf.String()
-	for _, s := range []string{"wmcms vdev", "应用命令", "install", "queue:work", "schedule:list", "框架命令（由 webmango 提供）", "start [-d]", "route:list", "环境变量", "DATABASE_PATH"} {
+	for _, s := range []string{"wmcms vdev", "应用命令", "install", "queue:work", "schedule:list", "assets:build", "框架命令（由 webmango 提供）", "start [-d]", "route:list", "环境变量", "DATABASE_PATH", "FRONTEND_MANIFEST"} {
 		if !strings.Contains(help, s) {
 			t.Errorf("帮助信息缺少 %q", s)
 		}
