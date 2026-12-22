@@ -31,7 +31,7 @@ func runUserCreate(ctx context.Context, base string, args []string) int {
 	email := fs.String("email", "", "邮箱（必填）")
 	password := fs.String("password", "", "密码（至少 8 位；为空则随机生成）")
 	name := fs.String("name", "", "姓名（默认取邮箱 @ 前的部分）")
-	role := fs.String("role", models.RoleEditor, "角色 admin 或 editor")
+	role := fs.String("role", models.RoleEditor, "角色 admin、editor 或 sales")
 	if ok, code := parseFlags(fs, args); !ok {
 		return code
 	}

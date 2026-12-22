@@ -167,7 +167,7 @@ func (s *Auth) CreateUser(ctx context.Context, name, email, password, role strin
 		"email.required": "邮箱不能为空",
 		"email.email":    "邮箱格式不正确",
 		"email.max":      "邮箱格式不正确",
-		"role.in":        "角色只能是 admin 或 editor",
+		"role.in":        "角色只能是 admin 或 editor 或 sales",
 	} {
 		messages[k] = v
 	}
@@ -177,7 +177,7 @@ func (s *Auth) CreateUser(ctx context.Context, name, email, password, role strin
 			"name":     "required|string|max:60",
 			"email":    "required|email|max:120",
 			"password": passwordRule,
-			"role":     "in:" + models.RoleAdmin + "," + models.RoleEditor,
+			"role":     "in:" + strings.Join(models.UserRoles, ","),
 		},
 		validation.Labels(map[string]string{"name": "姓名", "email": "邮箱", "password": "密码", "role": "角色"}),
 		validation.Messages(messages),

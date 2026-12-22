@@ -184,7 +184,17 @@ func Setup(rt *webman.Runtime) error {
 	})
 
 	// 5. 队列任务处理器、实时通道、事件监听器与定时任务内核。
-	jobs.RegisterAll(queue, articles)
+	products := services.NewProducts(db)
+	var enqueue services.EnqueueInquiry
+	var mailer jobs.InquiryMailer
+	if cfg.Bool("mail.enabled", false) {
+		enqueue = jobs.InquiryDispatcher(queue)
+		mailer = services.SMTP{Host: cfg.String("mail.host", ""), Port: cfg.Int("mail.port", 587), User: cfg.String("mail.username", ""), Password: cfg.String("mail.password", ""), From: cfg.String("mail.from", ""), To: cfg.String("mail.to", "")}
+	}
+	inquiries := services.NewInquiries(db, enqueue)
+	webman.Set(products)
+	webman.Set(inquiries)
+	jobs.RegisterAll(queue, articles, inquiries, mailer)
 	hub := realtime.NewHub()
 	realtimeHandler := realtime.NewHandler(hub)
 	listeners.Register(ev, logger, hub)
@@ -194,6 +204,9 @@ func Setup(rt *webman.Runtime) error {
 	}
 	kernel := schedule.New(articles, queue, time.Duration(pruneDays)*24*time.Hour)
 
+	backup := services.NewBackups(db, database.ResolvePath(base, cfg.String("cms.backup_dir", "storage/backups")), max(1, cfg.Int("cms.backup_days", 30)))
+	webman.Set(backup)
+	kernel.Trade(inquiries, notifications, time.Duration(max(1, cfg.Int("cms.basket_hours", 24)))*time.Hour, backup, cfg.Bool("cms.backup_daily", false))
 	// 6. 注册到 webmango 容器，供路由、处理器、CLI 命令与自定义进程解析。
 	webman.Set(db)
 	webman.Set(authSvc)
@@ -226,10 +239,10 @@ func Setup(rt *webman.Runtime) error {
 	)
 	webman.Set(renderer)
 
-	webman.Set(site.New(renderer, articles, categories, tags, pages, settings, media, logger))
+	webman.Set(site.New(renderer, articles, categories, tags, pages, settings, media, logger, products, inquiries, notifications, cfg.String("cms.public_url", ""), cfg.String("cms.whatsapp", "")))
 	webman.Set(api.New(db, articles, categories, tags, pages, settings, Version))
 	webman.Set(admin.New(renderer, authSvc, articles, categories, tags, pages, settings, media, queue, ev, logger, Version,
-		remember, sessions, audit, notifications, authOpts))
+		remember, sessions, audit, notifications, authOpts, products, inquiries))
 	return nil
 }
 

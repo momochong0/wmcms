@@ -30,6 +30,8 @@ type Handler struct {
 	pages      *services.Pages
 	settings   *services.Settings
 	media      *services.Media
+	products   *services.Products
+	inquiries  *services.Inquiries
 	queue      *services.Queue
 	events     *event.Dispatcher
 	logger     *webman.Logger
@@ -43,9 +45,9 @@ type Handler struct {
 }
 
 // New 创建后台处理器。
-func New(r *render.Renderer, auth *services.Auth, articles *services.Articles, categories *services.Categories, tags *services.Tags, pages *services.Pages, settings *services.Settings, media *services.Media, queue *services.Queue, events *event.Dispatcher, logger *webman.Logger, version string, remember *services.Remember, sessions *services.Sessions, audit *services.Audit, notifications *services.Notifications, authOpts middleware.AuthOptions) *Handler {
+func New(r *render.Renderer, auth *services.Auth, articles *services.Articles, categories *services.Categories, tags *services.Tags, pages *services.Pages, settings *services.Settings, media *services.Media, queue *services.Queue, events *event.Dispatcher, logger *webman.Logger, version string, remember *services.Remember, sessions *services.Sessions, audit *services.Audit, notifications *services.Notifications, authOpts middleware.AuthOptions, products *services.Products, inquiries *services.Inquiries) *Handler {
 	return &Handler{
-		render:        r,
+		render: r, products: products, inquiries: inquiries,
 		auth:          auth,
 		articles:      articles,
 		categories:    categories,

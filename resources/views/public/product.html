@@ -1,0 +1,29 @@
+<section class="container trade">
+  <a href="{{ .Prefix }}/products">← {{ if $.English }}Products{{ else }}全部产品{{ end }}</a>
+  {{ with .Product }}
+  {{ if $.AlternateEN }}<a href="{{ if $.English }}{{ $.AlternateZH }}{{ else }}{{ $.AlternateEN }}{{ end }}">{{ if $.English }}中文{{ else }}English{{ end }}</a>{{ end }}<h1>{{ .Name }}</h1>
+  <div class="trade-grid">
+    <article class="trade-card">
+      {{ if .Images }}<img class="product-cover" src="/media/{{ index .Images 0 }}" alt="{{ .Name }}"><div class="gallery">{{ range .Images }}<a href="/media/{{ . }}" target="_blank" rel="noopener"><img src="/media/{{ . }}" alt="{{ $.Product.Name }}" loading="lazy"></a>{{ end }}</div>{{ end }}
+<h2>{{ if $.English }}Product details{{ else }}产品信息{{ end }}</h2><p>{{ .Brand }}</p>
+{{ if .Attributes }}<table class="product-attributes"><caption>{{ if $.English }}Specifications{{ else }}技术参数{{ end }}</caption><tbody>{{ range .Attributes }}<tr><th scope="row">{{ .Name }}</th><td>{{ .Value }}</td></tr>{{ end }}</tbody></table>{{ end }}
+      <p>{{ if $.English }}Model{{ else }}型号{{ end }} {{ .Model }} · SKU {{ .SKU }}</p>
+      {{ if .Origin }}<p>{{ if $.English }}Origin{{ else }}原产地{{ end }} {{ .Origin }}</p>{{ end }}
+      {{ if .LeadTime }}<p>{{ if $.English }}Lead time{{ else }}交货周期{{ end }} {{ .LeadTime }}</p>{{ end }}
+      {{ if .Terms }}<p>{{ if $.English }}Trade terms{{ else }}贸易条款{{ end }} {{ .Terms }}</p>{{ end }}
+      <p class="trade-copy">{{ .Description }}</p>
+    </article>
+    <form class="trade-card" action="{{ $.Prefix }}/inquiry/basket" method="post">
+      <h2>{{ if $.English }}Get a quote{{ else }}采购询价{{ end }}</h2>
+      <input type="hidden" name="csrf_token" value="{{ $.CSRF }}">
+      <input type="hidden" name="action" value="add">
+      <input type="hidden" name="product_id" value="{{ .ID }}">
+      <input type="hidden" name="revision" value="{{ .Revision }}">
+      {{ if .Specs }}<label>{{ if $.English }}Variant{{ else }}规格{{ end }}<select name="spec">{{ range .Specifications }}<option>{{ . }}</option>{{ end }}</select></label>{{ end }}
+      <label>{{ if $.English }}Unit{{ else }}单位{{ end }}<select name="unit">{{ range .UnitOptions }}<option>{{ . }}</option>{{ end }}</select></label>
+      <label>{{ if $.English }}Quantity (min.{{ else }}数量（最低{{ end }} {{ .MOQ }}）<input type="number" name="quantity" min="{{ .MOQ }}" max="1000000" value="{{ .MOQ }}" required></label>
+      <button type="submit">{{ if $.English }}Add to inquiry{{ else }}加入询价篮{{ end }}</button>
+    {{ if $.WhatsApp }}<p><a class="whatsapp" href="{{ $.WhatsApp }}" target="_blank" rel="noopener noreferrer">WhatsApp ↗</a></p>{{ end }}</form>
+  </div>
+  {{ end }}
+</section>

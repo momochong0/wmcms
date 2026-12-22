@@ -433,6 +433,24 @@ func (d AuthDeps) OptionalAuth(next webman.Handler) webman.Handler {
 	}
 }
 
+// RequireRoles 在认证之后限制角色，数据范围另由业务服务校验。
+func RequireRoles(roles ...string) webman.Middleware {
+	return func(next webman.Handler) webman.Handler {
+		return func(c *webman.Context) error {
+			u := CurrentUser(c)
+			if u == nil {
+				return webman.Unauthorized("请先登录")
+			}
+			for _, role := range roles {
+				if u.Role == role {
+					return next(c)
+				}
+			}
+			return webman.Forbidden("当前角色无权访问")
+		}
+	}
+}
+
 // RequireAdmin 要求当前用户为管理员（需放在 RequireAuth 之后使用）。
 func RequireAdmin() webman.Middleware {
 	return func(next webman.Handler) webman.Handler {

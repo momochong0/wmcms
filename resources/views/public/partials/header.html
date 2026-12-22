@@ -1,12 +1,15 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="{{ if .English }}en{{ else }}zh-CN{{ end }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{ if .PageTitle }}{{ .PageTitle }} · {{ end }}{{ index .Site "site_title" }}</title>
+  {{ if .NoIndex }}<meta name="robots" content="noindex,nofollow">{{ end }}
+  {{ if and .Product .Product.Images }}<meta property="og:image" content="{{ .ImageURL }}">{{ end }}
   <meta name="description" content="{{ .MetaDescription }}">
   {{ if .MetaKeywords }}<meta name="keywords" content="{{ .MetaKeywords }}">{{ end }}
   {{ if .Canonical }}<link rel="canonical" href="{{ .Canonical }}">{{ end }}
+  {{ if .AlternateEN }}<link rel="alternate" hreflang="zh-CN" href="{{ .AlternateZH }}"><link rel="alternate" hreflang="en" href="{{ .AlternateEN }}"><link rel="alternate" hreflang="x-default" href="{{ .AlternateZH }}">{{ end }}
   <meta property="og:site_name" content="{{ index .Site "site_title" }}">
   <meta property="og:title" content="{{ if .PageTitle }}{{ .PageTitle }}{{ else }}{{ index .Site "site_title" }}{{ end }}">
   <meta property="og:description" content="{{ .MetaDescription }}">
@@ -15,22 +18,25 @@
   {{ range .Styles }}<link rel="stylesheet" href="{{ . }}">{{ end }}
 </head>
 <body>
-<a class="skip-link" href="#main">跳到正文</a>
+<a class="skip-link" href="#main">{{ if .English }}Skip to content{{ else }}跳到正文{{ end }}</a>
 <header class="site-header">
   <div class="container header-inner">
     <a class="brand" href="/">
       <span class="brand-mark">W</span>
       <span class="brand-text">{{ index .Site "site_title" }}</span>
     </a>
-    <nav class="site-nav" aria-label="主导航">
+    <nav class="site-nav" aria-label="{{ if .English }}Main navigation{{ else }}主导航{{ end }}">
+      {{ if .English }}<a href="/en/products">Products</a><a href="/en/inquiry">Inquiry list</a><a href="/products">中文</a>{{ else }}
       <a href="/" class="{{ if eq .CurrentPath "/" }}active{{ end }}">首页</a>
       <a href="/articles" class="{{ if eq .CurrentPath "/articles" }}active{{ end }}">文章</a>
+      <a href="/products" class="{{ if eq .CurrentPath "/products" }}active{{ end }}">产品</a>
+      <a href="/inquiry" class="{{ if eq .CurrentPath "/inquiry" }}active{{ end }}">询价篮</a>
       {{ range .NavPages }}<a href="/page/{{ .Slug }}" class="{{ if eq $.CurrentPath (printf "/page/%s" .Slug) }}active{{ end }}">{{ .Title }}</a>{{ end }}
-    </nav>
-    <form class="search-form" action="/search" method="get" role="search">
+    {{ end }}</nav>
+    {{ if not .English }}<form class="search-form" action="/search" method="get" role="search">
       <input type="search" name="q" value="{{ .Query }}" placeholder="搜索文章…" aria-label="搜索文章">
       <button type="submit">搜索</button>
-    </form>
+    </form>{{ end }}
   </div>
 </header>
 <main id="main">

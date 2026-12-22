@@ -1,0 +1,32 @@
+{{ range .Errors }}<p role="alert" class="alert alert-error">{{ . }}</p>{{ end }}
+<form class="form panel" method="post" action="{{ .Action }}">
+  <input type="hidden" name="csrf_token" value="{{ $.CSRF }}">
+  <label class="field">产品名称 *<input name="name" value="{{ .Form.Name }}" maxlength="160" required></label>
+  <label class="field">型号 *<input name="model" value="{{ .Form.Model }}" maxlength="100" required></label>
+  <label class="field">SKU *<input name="sku" value="{{ .Form.SKU }}" maxlength="100" required></label>
+  <label class="field">起订量（适用于各单位） *<input type="number" name="moq" value="{{ .MOQ }}" min="1" max="1000000" required></label>
+  <label class="field">计量单位（每行一个） *<textarea name="units" rows="2" required>{{ .Form.Units }}</textarea></label>
+  <label class="field">可选规格（每行一个）<textarea name="specs" rows="3">{{ .Form.Specs }}</textarea></label>
+  <label class="field">交货周期<input name="lead_time" value="{{ .Form.LeadTime }}"></label>
+  <label class="field">原产地<input name="origin" value="{{ .Form.Origin }}"></label>
+  <label class="field">贸易条款<input name="terms" value="{{ .Form.Terms }}"></label>
+  <label class="field">产品说明<textarea name="description" rows="6">{{ .Form.Description }}</textarea></label>
+  <label class="field">产品分类<select name="category_id"><option value="0">未选择</option>{{ range .Catalog }}{{ if eq .Kind "category" }}<option value="{{ .ID }}" {{ if eq $.Form.CategoryID .ID }}selected{{ end }}>{{ .Name }}{{ if .Parent }}（上级 #{{ .Parent }}）{{ end }}</option>{{ end }}{{ end }}</select></label><label class="field">品牌<select name="brand_id"><option value="0">未选择</option>{{ range .Catalog }}{{ if eq .Kind "brand" }}<option value="{{ .ID }}" {{ if eq $.Form.BrandID .ID }}selected{{ end }}>{{ .Name }}{{ if .Parent }}（上级 #{{ .Parent }}）{{ end }}</option>{{ end }}{{ end }}</select></label>
+  <h2>产品相册</h2><a href="/admin/media" target="_blank" rel="noopener">上传到媒体库 ↗</a>
+  <div class="media-list">{{ range .Media }}<figure class="media-item"><img loading="lazy" width="80" src="{{ .URL }}" alt="{{ .OriginalName }}"><figcaption>#{{ .ID }} {{ .OriginalName }}</figcaption></figure>{{ end }}</div>
+  <label class="field">图片编号（逗号分隔，首张为主图，按输入顺序展示）<input name="gallery" value="{{ .Form.Gallery }}"></label>
+  <label class="field">参数模板<select name="template_id"><option value="0">未选择</option>{{ range .Catalog }}{{ if eq .Kind "template" }}<option value="{{ .ID }}" {{ if eq $.Form.TemplateID .ID }}selected{{ end }}>{{ .Name }}{{ if .Parent }}（上级 #{{ .Parent }}）{{ end }}</option>{{ end }}{{ end }}</select></label>
+  {{ range .Catalog }}{{ if eq .Kind "template" }}<p>{{ .Name }} · {{ .Fields }}</p>{{ end }}{{ end }}
+  <label class="field">技术参数（每行 名称=值）<textarea name="parameters" rows="5">{{ .Form.Parameters }}</textarea></label>
+  <h2 id="translation">英文版</h2><label class="field">英文名称（填写后启用英文版）<textarea name="en_name">{{ .Form.EnglishName }}</textarea></label>
+<label class="field">英文原产地<textarea name="en_origin">{{ .Form.EnglishOrigin }}</textarea></label>
+<label class="field">英文交期<textarea name="en_lead">{{ .Form.EnglishLead }}</textarea></label>
+<label class="field">英文贸易条款<textarea name="en_terms">{{ .Form.EnglishTerms }}</textarea></label>
+<label class="field">英文说明<textarea name="en_description">{{ .Form.EnglishDescription }}</textarea></label>
+  <label class="field">发布状态<select name="status">
+    <option value="draft" {{ if eq .Form.Status "draft" }}selected{{ end }}>草稿</option>
+    <option value="published" {{ if eq .Form.Status "published" }}selected{{ end }}>已发布</option>
+    <option value="offline" {{ if eq .Form.Status "offline" }}selected{{ end }}>已下架</option>
+  </select></label>
+  <button class="btn btn-primary">保存产品</button> <a href="/admin/products">取消</a>
+</form>

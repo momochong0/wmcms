@@ -224,3 +224,25 @@ img { max-width: 100%; height: auto; display: block; }
   .article { padding: 24px 20px 28px; }
   .hero { padding: 40px 0 32px; }
 }
+
+/* 产品与询价 */
+.trade { padding-block: 32px; overflow-wrap: anywhere; }
+.trade-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 20px; align-items: start; }
+.trade-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 24px; box-shadow: var(--shadow); }
+.trade-card + .trade-card { margin-top: 16px; }
+.trade-card h2 { font-size: 20px; margin: 0 0 12px; }
+.trade-card label { display: block; margin: 12px 0; font-weight: 600; }
+.trade-card input, .trade-card select, .trade-card textarea { width: 100%; padding: 9px; font: inherit; font-weight: 400; border: 1px solid var(--border); border-radius: 6px; }
+.trade-card button { padding: 10px 16px; border-radius: 6px; background: var(--primary); color: white; border: none; cursor: pointer; font: inherit; }
+.trade-card .trade-remove { color: var(--danger); background: transparent; }
+.trade .alert-error { color: var(--danger); }
+.trade-copy { white-space: pre-wrap; }
+.gallery { display:flex; flex-wrap:wrap; gap:12px; margin-bottom:16px; }
+.gallery img { width:64px; height:64px; object-fit:contain; border:1px solid var(--border); border-radius:6px; }
+.product-cover { width:100%; aspect-ratio:4/3; object-fit:contain; margin-bottom:14px; }
+.product-attributes { width:100%; border-collapse:collapse; text-align:left; }
+.product-attributes td,.product-attributes th { padding:8px; border-bottom:1px solid var(--border); }
+.catalog-filter { display:grid; grid-template-columns:repeat(auto-fit,minmax(125px,1fr)); align-items:end; gap:12px; margin-bottom:24px; }
+.catalog-filter label { margin:0; }
+.whatsapp { color:#08745a; font-weight:600; display:inline-block; padding:10px 0; }
+@media(max-width:540px){.trade-card{padding:16px}.trade-card button,.whatsapp{width:100%;text-align:center}.trade-grid{grid-template-columns:minmax(0,1fr)}}

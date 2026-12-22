@@ -19,7 +19,8 @@ type PublishArticlePayload struct {
 }
 
 // RegisterAll 向队列注册全部内置任务处理器。
-func RegisterAll(q *services.Queue, articles *services.Articles) {
+func RegisterAll(q *services.Queue, articles *services.Articles, inquiries *services.Inquiries, mailer InquiryMailer) {
+	registerInquiry(q, inquiries, mailer)
 	q.Register(PublishArticle, func(ctx context.Context, payload json.RawMessage) error {
 		var p PublishArticlePayload
 		if err := json.Unmarshal(payload, &p); err != nil {

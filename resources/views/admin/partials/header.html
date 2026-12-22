@@ -15,11 +15,13 @@
       <span><strong>wmcms</strong><small>内容管理后台</small></span>
     </a>
     <nav class="admin-nav" aria-label="后台导航">
-      <a href="/admin" class="{{ if eq .ActiveNav "dashboard" }}active{{ end }}">仪表盘</a>
+      {{ if not .CurrentUser.IsSales }}<a href="/admin" class="{{ if eq .ActiveNav "dashboard" }}active{{ end }}">仪表盘</a>
       <a href="/admin/articles" class="{{ if eq .ActiveNav "articles" }}active{{ end }}">文章</a>
       <a href="/admin/categories" class="{{ if eq .ActiveNav "categories" }}active{{ end }}">分类</a>
       <a href="/admin/pages" class="{{ if eq .ActiveNav "pages" }}active{{ end }}">页面</a>
-      <a href="/admin/media" class="{{ if eq .ActiveNav "media" }}active{{ end }}">媒体库</a>
+      <a href="/admin/products" class="{{ if eq .ActiveNav "products" }}active{{ end }}">产品管理</a>
+      {{ end }}{{ if or .CurrentUser.IsAdmin .CurrentUser.IsSales }}<a href="/admin/inquiries" class="{{ if eq .ActiveNav "inquiries" }}active{{ end }}">客户询盘</a>{{ end }}
+      {{ if not .CurrentUser.IsSales }}<a href="/admin/media" class="{{ if eq .ActiveNav "media" }}active{{ end }}">媒体库</a>{{ end }}
       <a href="/admin/notifications" class="{{ if eq .ActiveNav "notifications" }}active{{ end }}">站内通知{{ if .UnreadCount }} <span class="nav-badge">{{ .UnreadCount }}</span>{{ end }}</a>
       <a href="/admin/sessions" class="{{ if eq .ActiveNav "sessions" }}active{{ end }}">登录会话</a>
       {{ if and .CurrentUser .CurrentUser.IsAdmin }}<a href="/admin/audit" class="{{ if eq .ActiveNav "audit" }}active{{ end }}">操作审计</a>{{ end }}
@@ -38,7 +40,7 @@
     <header class="admin-topbar">
       <h1 class="admin-title">{{ .PageTitle }}</h1>
       <div class="admin-user">
-        {{ if .CurrentUser }}<span class="user-name">{{ .CurrentUser.Name }}</span><span class="role-badge role-{{ .CurrentUser.Role }}">{{ if .CurrentUser.IsAdmin }}管理员{{ else }}编辑{{ end }}</span>{{ end }}
+        {{ if .CurrentUser }}<span class="user-name">{{ .CurrentUser.Name }}</span><span class="role-badge role-{{ .CurrentUser.Role }}">{{ .CurrentUser.RoleText }}</span>{{ end }}
       </div>
     </header>
     {{ if .Flash }}

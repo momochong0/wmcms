@@ -1,0 +1,24 @@
+<section class="container trade">
+  <h1>{{ if $.English }}Products{{ else }}产品中心{{ end }}</h1><a href="{{ if .English }}/products{{ else }}/en/products{{ end }}">{{ if $.English }}中文{{ else }}English{{ end }}</a>
+ <form class="trade-card catalog-filter" method="get"><label>{{ if $.English }}Keywords{{ else }}关键词{{ end }}<input type="search" name="q" value="{{ .Filter.Query }}"></label>
+ <label>{{ if $.English }}Category{{ else }}分类{{ end }}<select name="category"><option value="">{{ if $.English }}All{{ else }}全部{{ end }}</option>{{ range .Catalog }}{{ if eq .Kind "category" }}<option value="{{ .ID }}" {{ if eq (printf "%d" .ID) $.Filter.Category }}selected{{ end }}>{{ if and $.English .English }}{{ .English }}{{ else }}{{ .Name }}{{ end }}</option>{{ end }}{{ end }}</select></label><label>{{ if $.English }}Brand{{ else }}品牌{{ end }}<select name="brand"><option value="">{{ if $.English }}All{{ else }}全部{{ end }}</option>{{ range .Catalog }}{{ if eq .Kind "brand" }}<option value="{{ .ID }}" {{ if eq (printf "%d" .ID) $.Filter.Brand }}selected{{ end }}>{{ if and $.English .English }}{{ .English }}{{ else }}{{ .Name }}{{ end }}</option>{{ end }}{{ end }}</select></label>
+ <label>{{ if $.English }}Parameter{{ else }}参数名{{ end }}<input name="parameter" value="{{ .Filter.Parameter }}"></label><label>{{ if $.English }}Value{{ else }}参数值{{ end }}<input name="value" value="{{ .Filter.Value }}"></label>
+ <button>{{ if $.English }}Search{{ else }}筛选{{ end }}</button></form>
+  <div class="trade-grid">
+    {{ range .Products }}
+    <article class="trade-card">
+      {{ if .Images }}<img class="product-cover" loading="lazy" src="/media/{{ index .Images 0 }}" alt="{{ .Name }}">{{ end }}<small>{{ .Brand }} {{ .Model }} · {{ .SKU }}</small>
+      <h2><a href="{{ $.Prefix }}/products/{{ .ID }}">{{ .Name }}</a></h2>
+      <p>{{ if $.English }}MOQ{{ else }}起订量{{ end }} {{ .MOQ }} {{ index .UnitOptions 0 }}{{ if .LeadTime }} · {{ if $.English }}Lead time{{ else }}交期{{ end }} {{ .LeadTime }}{{ end }}</p>
+      <a href="{{ $.Prefix }}/products/{{ .ID }}">{{ if $.English }}Request a quote{{ else }}选择规格并询价{{ end }} →</a>
+    </article>
+    {{ else }}<p>{{ if $.English }}No matching products.{{ else }}暂无已发布产品。{{ end }}</p>{{ end }}
+  </div>
+  {{ if .Pagination.Show }}
+<nav class="pagination" aria-label="分页">
+  {{ if .Pagination.HasPrev }}<a href="{{ .Pagination.PrevURL }}">← {{ if $.English }}Previous{{ else }}上一页{{ end }}</a>{{ end }}
+  <span>{{ if .English }}Page {{ .Pagination.Page }} · {{ .Pagination.Total }} products{{ else }}第 {{ .Pagination.Page }} 页 · 共 {{ .Pagination.Total }} 条{{ end }}</span>
+  {{ if .Pagination.HasNext }}<a href="{{ .Pagination.NextURL }}">{{ if $.English }}Next{{ else }}下一页{{ end }} →</a>{{ end }}
+</nav>
+{{ end }}
+</section>

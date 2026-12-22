@@ -36,7 +36,11 @@ PowerShell 下看中文输出可先执行 `[Console]::OutputEncoding=[Text.Encod
 - **文章软删除与回收站**：`articles.deleted_at` 标记软删除，`services.Articles` 常规查询默认过滤已删除，回收站使用 `OnlyDeleted`/`GetByIDWithDeleted`/`Restore`/`ForceDelete`（彻底删除同时清理标签关联并写入 `article.force_delete` 审计）。
 - **队列与调度**：任务名/负载结构体与处理器放在 `jobs/`，通过 `jobs.RegisterAll` 注册；失败重试为指数退避 `RetryDelay * 2^(attempts-1)` 封顶 `max_backoff_seconds`，失败任务由 `Failed`/`RetryFailed`/`RetryAllFailed`/`DeleteFailed`/`FlushFailed`/`PruneFailed` 及 `queue:*` 命令管理。定时任务定义在 `schedule/schedule.go`。`processes/` 中进程通过配置 `config/process.yaml` 启停。
 - **实时**：`realtime.Hub` 是进程内 Pub/Sub，主题为 `public`、`admin`、`user:<id>`；`listeners` 将文章/用户/设置/通知事件广播到相应主题。新增实时事件时通过 Hub 发布并确保主题鉴权（`Handler.authorizeTopic`）不放宽。
-- **数据库变更**：新增迁移追加到 `database/migrations/migrations.go`（含 `Up` 与 `Down`，保证可回滚），不要修改已发布迁移的语义；种子数据保持幂等。当前共 5 个迁移（含平台表 `cache`/`admin_sessions`/`remember_tokens`/`audit_logs`/`notifications` 与 `articles.deleted_at`）。
+- **数据库变更**：新增迁移追加到 `database/migrations/migrations.go`（含 `Up` 与 `Down`，保证可回滚），不要修改已发布迁移的语义；种子数据保持幂等。当前共 7 个迁移（含平台表 `cache`/`admin_sessions`/`remember_tokens`/`audit_logs`/`notifications` 与 `articles.deleted_at`）。
+
+- **外贸询盘**：产品由登录用户在 /admin/products 管理，公开 /products 仅展示已发布产品。/inquiry 与 /inquiry/basket 写操作必须经过 CSRF。/admin/inquiries 允许管理员与 sales 业务员，业务员读写限本人名下，转交和邮件补发仅管理员。询盘快照与 inquiry.notify 通过 Queue.DispatchTx 同事务写入，任务只携带编号。邮件配置见 config/mail.yaml、.env.example 的 MAIL_*，默认关闭。测试通过 jobs.RegisterAll 注入模拟邮件服务，禁止向真实客户发信。
+
+- **外贸扩展**：分类品牌模板在 /admin/catalog，/admin/products?translation=missing 筛选待翻译产品，英文产品和询价入口为 /en/products、/en/inquiry。/admin/customers 限管理员。config/cms.yaml 读取 APP_URL、TRADE_WHATSAPP、TRADE_BASKET_HOURS、BACKUP_DIR、BACKUP_DAILY、BACKUP_DAYS。调度执行询价篮清理、邮件任务恢复、到期提醒及可选每日备份。db:backup 与 db:restore --from FILE --to NEW_FILE 仅处理数据库，禁止覆盖恢复目标。
 
 ## 测试约定
 

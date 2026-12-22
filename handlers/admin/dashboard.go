@@ -13,6 +13,9 @@ import (
 
 // Dashboard 渲染后台仪表盘：内容统计、队列状态、最近文章与待发布文章。
 func (h *Handler) Dashboard(c *webman.Context) error {
+	if h.currentUser(c).IsSales() {
+		return c.Redirect(http.StatusFound, "/admin/inquiries")
+	}
 	ctx := c.Request.Context()
 
 	counts, err := h.articles.CountByStatus(ctx)

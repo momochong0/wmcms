@@ -35,8 +35,8 @@ cmd/wmcms/              可执行入口（匿名导入 processes，调用 wmcms.
 wmcms.go                根包：CLI 分发 Run/Dispatch（应用命令 + 委托 webmango）
 bootstrap/              应用装配：定位根目录、加载 .env、打开 DB、注册服务/路由/处理器
 commands/               应用命令（安装/迁移/种子/用户/队列/缓存/会话/媒体/前端构建/生成器）
-config/                 14 份 YAML 配置（app/server/log/middleware/exception/session/
-                        static/view/process/database/cms/cache/queue/frontend）
+config/                 15 份 YAML 配置（app/server/log/middleware/exception/session/
+                        static/view/process/database/cms/cache/queue/frontend/mail）
 routes/                 路由声明：web / api / admin 与统一 Fallback
 handlers/
   site/                 前台页面、Feed、Sitemap、Robots、媒体读取
@@ -51,7 +51,7 @@ models/                 数据模型、辅助方法、slug 生成
 database/
   database.go           SQLite 打开与连接配置
   orm/                  泛型轻量 ORM：Repository[T]/Query、字段映射、软删除、钩子、事务
-  migrations/           5 个迁移（基础表 + 平台表：cache/admin_sessions/remember_tokens/
+  migrations/           7 个迁移（产品与询盘 + 基础表 + 平台表：cache/admin_sessions/remember_tokens/
                         audit_logs/notifications 与 articles.deleted_at）
   seeders/              中文示例内容（4 分类、6 标签、7 文章、3 页面）
 cache/                  memory / file / database(SQLite) 缓存驱动与 Manager
@@ -122,6 +122,28 @@ runtime/                运行时生成：日志、会话、缓存、PID（已�
 | `ADMIN_EMAIL` / `ADMIN_PASSWORD` / `ADMIN_NAME` | `admin@example.com` / 随机 / `管理员` | `install` 创建管理员的默认值 |
 | `WMCMS_BASE_PATH` | 自动探测（cwd 或可执行文件目录含 `config/app.yaml`） | 应用根目录 |
 
+## 外贸产品与询盘
+
+已有站点先备份数据库，停止旧进程并使用新版本执行 `wmcms migrate`。第六个迁移 `20261221_000006` 新增 products、inquiry_baskets 和 inquiries 三张表。回滚按批次执行，会删除这些表及询盘通知任务。既有自定义主题需合并前后台导航及 site.css，使用哈希资源时重新执行 `assets:build`。
+
+- 编辑和管理员在 `/admin/products` 新建或编辑产品，填写型号、唯一 SKU、起订量、单位、规格、交期、原产地与贸易条款。单位与可选规格每行一项，起订量适用于所有单位。草稿和下架产品不公开。
+- 访客通过 `GET /products`、`GET /products/{id}` 选品，`POST /inquiry/basket` 加入、修改数量与单位或移除。相同产品版本、规格和单位合并，最多 50 项。询价篮与当前会话绑定。
+- `GET /inquiry` 查看询价篮，`POST /inquiry` 提交姓名、邮箱、采购需求及可选公司、国家或地区。写操作需要 CSRF。产品版本变化需重新选品。重复提交同一版本返回原编号，不会清空新篮子。历史产品快照随询盘保存。
+- 管理员和业务员可访问 `/admin/inquiries` 与 `/admin/inquiries/{id}`，列表支持 `?unsent=1`，详情通过 POST 到 `/{id}/status` 或 `/{id}/retry` 更新状态或补发通知（相对列表路径）。新询盘向管理员发送站内通知。
+- `config/mail.yaml` 默认 `MAIL_ENABLED=false`。启用时配置 `MAIL_HOST`、`MAIL_PORT`（默认 587，465 为隐式 TLS，其余要求 STARTTLS）、`MAIL_USERNAME`、`MAIL_PASSWORD`、`MAIL_FROM` 和单个收件地址 `MAIL_INQUIRY_TO`。重启 HTTP 与队列进程，确保 queue 进程运行。邮件只包含询盘编号，不含客户资料。
+- 邮件任务 `inquiry.notify` 和询盘在同一事务内写入，SMTP 异常由队列按配置退避重试，最终失败可在详情重发。未启用时收到的询盘可在启用后手动补发。SMTP 接收后若本地状态更新失败，重试可能重复通知。
+
+### 产品目录、客户与运维
+
+第七个迁移 20261222_000007 在原产品和询盘表上追加字段，保留历史数据。更新前先备份，运行 `wmcms migrate`，合并自定义模板并按需重建静态资源。回滚第七个迁移会删除本批新增字段和记录。
+
+- 登录后台进入 `/admin/catalog` 管理多级分类、品牌和参数模板。产品编辑页按展示顺序填写媒体编号，第一张为主图。删除媒体会解除相册关联。模板每行一个参数名，产品用 `名称=值` 填写。`/products` 支持 q、category（包含下级）、brand、parameter 和 value 筛选。
+- 后台 `/admin/products?translation=missing` 集中展示缺少英文名称的产品，可直接跳到译文字段。产品英文名称非空会启用 `/en/products/{id}`，附带双向 hreflang 和 canonical。产品站点地图只列已发布内容。`/en/products` 和 `/en/inquiry` 提供英文产品及询价入口。规格、单位、技术参数由两种语言共用。配置 APP_URL 和带国家码的纯数字 TRADE_WHATSAPP 可启用产品页 WhatsApp 链接。
+- 产品页记录会话首次非空 utm_source 和 utm_campaign。管理员通过 `/admin/customers` 查看按邮箱汇总的客户、编辑备注并查看渠道询盘和成交数。垃圾询盘不参与统计。`POST /admin/inquiries/{id}/follow` 记录负责人和说明，到期时间按服务器本地时间填写，负责人可选启用的管理员和业务员。用 `wmcms user:create --email sales@example.org --role sales` 创建业务员。业务员只可查看和跟进本人获分配的询盘，更新状态，管理本人的资料、会话和通知。转交、补发邮件、客户档案及统计仅限管理员。
+- 调度进程按 TRADE_BASKET_HOURS（默认 24）清理闲置篮子，恢复占用超过五分钟的邮件任务并提醒到期跟进。邮件可能重复送达。
+- `wmcms db:backup` 在 BACKUP_DIR（默认 storage/backups）生成并校验 SQLite 快照。BACKUP_DAILY=true 启用每日自动备份，BACKUP_DAYS 默认保留 30 天，手动快照不自动清理。目录需支持硬链接并限制访问。备份仅含数据库，配置和媒体需另行保存。
+- `wmcms db:restore --from storage/backups/daily-2026-12-22.sqlite --to storage/restored.sqlite` 只允许写入新路径。确认恢复内容后停服，调整 DATABASE_PATH 并按需迁移后重启。恢复旧快照时先检查待投递任务。
+
 ## 路由概览
 
 **公开站点**
@@ -144,7 +166,7 @@ runtime/                运行时生成：日志、会话、缓存、PID（已�
 **后台（`/admin`）**
 
 - 页面：登录（支持「记住我」）、仪表盘、文章 / 分类 / 页面 CRUD、文章回收站（恢复 / 彻底删除）、媒体库上传与删除、站点设置、个人资料与修改密码、通知中心、登录会话管理（强制下线其他设备）、操作审计（仅管理员）。
-- 所有写操作先经 CSRF 中间件；`RequireAuth` 保护后台登录态（未登录页面请求 302 到 `/admin/login?next=...`，`Accept: application/json` 或 `/api` 返回 401 JSON），并校验会话跟踪记录（已撤销/强制下线/空闲超时会立即失效）；站点设置与审计额外要求 `RequireAdmin`。
+- 所有写操作先经 CSRF 中间件；`RequireAuth` 保护后台登录态（未登录页面请求 302 到 `/admin/login?next=...`，`Accept: application/json` 或 `/api` 返回 401 JSON），并校验会话跟踪记录（已撤销/强制下线/空闲超时会立即失效）；客户档案、站点设置与审计额外要求 `RequireAdmin`。
 - 实时通道：`GET /admin/ws?topic=admin`（仅管理员）与 `GET /admin/ws?topic=user:<本人ID>`；公开 `/ws` 登录后也可订阅 `user:<本人ID>`。主题鉴权失败返回 401/403，WebSocket 服务端先推 `connected` 再转发事件并定期 Ping；后台 `admin.js` 自动重连订阅 `admin` 主题。
 - 表单校验失败返回 `422` 并保留输入与字段错误；成功使用 `303` + 一次性 Flash；登录后仅允许站内 `next` 跳转。
 - 文章状态：`draft`、`published`、`scheduled`；`published` 的发布时间默认当前时间，改为立即发布时不会保留未来的定时时间；标签支持 `,`、`，`、`、`、换行分隔；空摘要自动从正文提取；slug 冲突自动追加 `-2`、`-3`…，纯中文标题回退为 `article-<8 位哈希>`。
@@ -177,7 +199,7 @@ runtime/                运行时生成：日志、会话、缓存、PID（已�
 
 - 队列由 SQLite `jobs` 表驱动，支持队列名、延迟执行（`available_at`）、最大尝试次数与指数退避（第 n 次失败后等待 `retry_delay_seconds * 2^(n-1)` 秒，封顶 `max_backoff_seconds` 默认 3600）、panic 捕获、失败记录保留与清理；失败任务可通过 `queue:failed` / `queue:retry` / `queue:forget` / `queue:flush` 管理。
 - `article.publish` 任务把到期的定时文章改为 `published`（保留原定发布时间并触发 `events.ArticlePublished`）。
-- `schedule` 内核包含两项任务：
+- `schedule` 内核还执行询价篮和邮件维护、到期跟进提醒及可选每日备份，原有任务包括：
   - `publish-scheduled`：扫描 `status=scheduled` 且 `published_at <= now` 的文章，派发 `article.publish` 任务；
   - `prune-failed-jobs`：清理超过 `queue.prune_after_days` 天的失败任务。
 - `config/process.yaml` 默认启用 `queue` 与 `schedule` 两个自定义进程，由 `wmcms start` 一并拉起；也可手动运行 `schedule:run` / `queue:work --once`。
@@ -233,7 +255,7 @@ gofmt -l .
 
 ## 已知限制
 
-- API 目前只读；后台写入仅通过 HTML 表单完成（未开放 Bearer Token / 写 API）。
+- API 目前只读；产品及询盘写入通过 HTML 表单完成（未开放 Bearer Token / 写 API）。
 - 正文按可信 HTML 原样渲染（适合单管理员/小团队站点），未集成富文本清洗或 Markdown 编辑器。
 - 会话存储与队列、调度基于单机文件/SQLite；多机部署需要共享会话与数据库方案。实时 Hub 为进程内广播，多进程需外部广播桥接。
 - 中文标题无法直接生成 ASCII slug，会回退为哈希形式；如需可读英文 slug 请在后台手动填写。

@@ -5,6 +5,7 @@ import (
 
 	"github.com/momochong0/wmcms/handlers/admin"
 	"github.com/momochong0/wmcms/middleware"
+	"github.com/momochong0/wmcms/models"
 	"github.com/momochong0/wmcms/realtime"
 )
 
@@ -22,6 +23,15 @@ func registerAdmin(r *webman.Router, h *admin.Handler, auth middleware.AuthDeps,
 		g.Group("", func(p *webman.Group) {
 			p.GET("", h.Dashboard).Name("admin.dashboard")
 
+		}, authMW)
+		g.Group("", func(p *webman.Group) {
+			p.GET("/catalog", h.Catalog)
+			p.POST("/catalog", h.Catalog)
+			p.GET("/products", h.ProductsIndex).Name("admin.products")
+			p.GET("/products/create", h.ProductForm)
+			p.GET("/products/{id}/edit", h.ProductForm)
+			p.POST("/products", h.ProductSave)
+			p.POST("/products/{id}", h.ProductSave)
 			p.GET("/articles", h.ArticlesIndex).Name("admin.articles")
 			p.GET("/articles/create", h.ArticleCreate).Name("admin.articles.create")
 			p.POST("/articles", h.ArticleStore)
@@ -52,6 +62,8 @@ func registerAdmin(r *webman.Router, h *admin.Handler, auth middleware.AuthDeps,
 			p.POST("/articles/{id}/restore", h.ArticleRestore)
 			p.POST("/articles/{id}/force-delete", h.ArticleForceDelete)
 
+		}, authMW, middleware.RequireRoles(models.RoleAdmin, models.RoleEditor))
+		g.Group("", func(p *webman.Group) {
 			// 站内通知中心
 			p.GET("/notifications", h.NotificationsIndex).Name("admin.notifications")
 			p.POST("/notifications/read-all", h.NotificationsReadAll)
@@ -69,6 +81,17 @@ func registerAdmin(r *webman.Router, h *admin.Handler, auth middleware.AuthDeps,
 			p.POST("/profile/password", h.ProfilePassword)
 		}, authMW)
 
+		// 询盘含客户联系方式，仅管理员可访问。
+		g.Group("/customers", func(a *webman.Group) { a.GET("", h.Customers); a.POST("", h.Customers) }, authMW, middleware.RequireAdmin())
+		g.Group("/inquiries", func(a *webman.Group) {
+			a.GET("", h.InquiriesIndex).Name("admin.inquiries")
+			a.GET("/{id}", h.InquiryDetail)
+			a.POST("/{id}/follow", h.InquiryFollow)
+			a.POST("/{id}/status", h.InquiryStatus)
+		}, authMW, middleware.RequireRoles(models.RoleAdmin, models.RoleSales))
+		g.Group("/inquiries", func(a *webman.Group) {
+			a.POST("/{id}/retry", h.InquiryRetry)
+		}, authMW, middleware.RequireAdmin())
 		// 操作审计日志（仅管理员）
 		g.Group("/audit", func(a *webman.Group) {
 			a.GET("", h.AuditIndex).Name("admin.audit")

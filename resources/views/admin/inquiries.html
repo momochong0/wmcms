@@ -1,0 +1,16 @@
+<div class="toolbar">{{ if .CurrentUser.IsAdmin }}<a href="/admin/customers">客户档案与渠道统计</a><a href="/admin/inquiries">全部询盘</a>{{ else }}<a href="/admin/inquiries">我的询盘</a>{{ end }}<a href="/admin/inquiries?unsent=1">邮件未发送</a></div>
+<section class="panel table-wrap">
+  <table class="table">
+    <thead><tr><th>编号</th><th>提交时间</th><th>客户</th><th>地区</th><th>状态</th><th>邮件</th></tr></thead>
+    <tbody>{{ range .Inquiries }}
+      <tr><td><a href="/admin/inquiries/{{ .ID }}">#{{ .ID }} 查看</a></td><td>{{ date .CreatedAt "2006-01-02 15:04" }}</td><td>{{ .Name }} {{ .Company }}</td><td>{{ .Country }}</td><td>{{ .StatusText }}</td><td>{{ .MailState }}</td></tr>
+    {{ else }}<tr><td colspan="6">暂无符合条件的询盘。</td></tr>{{ end }}</tbody>
+  </table>
+</section>
+{{ if .Pagination.Show }}
+<nav class="pagination" aria-label="分页">
+  {{ if .Pagination.HasPrev }}<a href="{{ .Pagination.PrevURL }}">← 上一页</a>{{ end }}
+  <span>第 {{ .Pagination.Page }} 页 · 共 {{ .Pagination.Total }} 条</span>
+  {{ if .Pagination.HasNext }}<a href="{{ .Pagination.NextURL }}">下一页 →</a>{{ end }}
+</nav>
+{{ end }}

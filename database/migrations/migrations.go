@@ -229,6 +229,79 @@ func All() []database.Migration {
 				`DROP TABLE IF EXISTS cache`,
 			},
 		},
+		{
+			Version: "20261221_000006",
+			Name:    "create_products_and_inquiries",
+			Up: []string{
+				`CREATE TABLE products (
+					id INTEGER PRIMARY KEY AUTOINCREMENT,
+					name TEXT NOT NULL, model TEXT NOT NULL, sku TEXT NOT NULL UNIQUE COLLATE NOCASE,
+					description TEXT NOT NULL, specs TEXT NOT NULL, units TEXT NOT NULL,
+					moq INTEGER NOT NULL CHECK(moq > 0), lead_time TEXT NOT NULL, origin TEXT NOT NULL,
+					terms TEXT NOT NULL, status TEXT NOT NULL CHECK(status IN ('draft','published','offline')),
+					revision INTEGER NOT NULL DEFAULT 1
+				)`,
+				`CREATE INDEX idx_products_status ON products(status,id)`,
+				`CREATE TABLE inquiry_baskets (
+					owner TEXT PRIMARY KEY, token TEXT NOT NULL UNIQUE, items TEXT NOT NULL, updated_at INTEGER NOT NULL
+				)`,
+				`CREATE TABLE inquiries (
+					id INTEGER PRIMARY KEY AUTOINCREMENT, owner TEXT NOT NULL, token TEXT NOT NULL UNIQUE,
+					name TEXT NOT NULL, email TEXT NOT NULL, company TEXT NOT NULL, country TEXT NOT NULL,
+					message TEXT NOT NULL, items TEXT NOT NULL, created_at INTEGER NOT NULL,
+					status TEXT NOT NULL DEFAULT 'new', mail_job_id INTEGER, sent_at INTEGER
+				)`,
+			},
+			Down: []string{
+				`DELETE FROM jobs WHERE job='inquiry.notify'`,
+				`DROP TABLE inquiries`,
+				`DROP TABLE inquiry_baskets`,
+				`DROP TABLE products`,
+			},
+		},
+		{
+			Version: "20261222_000007", Name: "catalog_and_customer_followup",
+			Up: []string{
+				`CREATE TABLE catalog(id INTEGER PRIMARY KEY AUTOINCREMENT,kind TEXT NOT NULL,name TEXT NOT NULL,english TEXT NOT NULL,parent_id INTEGER REFERENCES catalog(id),fields TEXT NOT NULL,UNIQUE(kind,name))`,
+				`CREATE TABLE product_images(product_id INTEGER NOT NULL REFERENCES products(id) ON DELETE CASCADE,media_id INTEGER NOT NULL REFERENCES media(id) ON DELETE CASCADE,position INTEGER NOT NULL,PRIMARY KEY(product_id,media_id))`,
+				`ALTER TABLE products ADD COLUMN category_id INTEGER REFERENCES catalog(id)`,
+				`ALTER TABLE products ADD COLUMN brand_id INTEGER REFERENCES catalog(id)`,
+				`ALTER TABLE products ADD COLUMN template_id INTEGER REFERENCES catalog(id)`,
+				`ALTER TABLE products ADD COLUMN parameters TEXT NOT NULL DEFAULT ''`,
+				`ALTER TABLE products ADD COLUMN en_name TEXT NOT NULL DEFAULT ''`,
+				`ALTER TABLE products ADD COLUMN en_description TEXT NOT NULL DEFAULT ''`,
+				`ALTER TABLE products ADD COLUMN en_lead TEXT NOT NULL DEFAULT ''`,
+				`ALTER TABLE products ADD COLUMN en_origin TEXT NOT NULL DEFAULT ''`,
+				`ALTER TABLE products ADD COLUMN en_terms TEXT NOT NULL DEFAULT ''`,
+				`ALTER TABLE inquiries ADD COLUMN agent_id INTEGER REFERENCES users(id) ON DELETE SET NULL`,
+				`ALTER TABLE inquiries ADD COLUMN due_at INTEGER`,
+				`ALTER TABLE inquiries ADD COLUMN reminded_at INTEGER`,
+				`ALTER TABLE inquiries ADD COLUMN source TEXT NOT NULL DEFAULT ''`,
+				`ALTER TABLE inquiries ADD COLUMN campaign TEXT NOT NULL DEFAULT ''`,
+				`CREATE INDEX idx_basket_expiry ON inquiry_baskets(updated_at)`,
+				`CREATE INDEX idx_inquiry_due ON inquiries(due_at,reminded_at)`,
+				`CREATE INDEX idx_inquiry_email ON inquiries(email COLLATE NOCASE)`,
+				`CREATE TABLE followups(id INTEGER PRIMARY KEY,inquiry_id INTEGER NOT NULL REFERENCES inquiries(id) ON DELETE CASCADE,author TEXT NOT NULL,note TEXT NOT NULL,created_at INTEGER NOT NULL)`,
+				`CREATE INDEX idx_followups_inquiry ON followups(inquiry_id,id)`,
+				`CREATE TABLE customer_notes(email TEXT PRIMARY KEY COLLATE NOCASE,note TEXT NOT NULL)`,
+			}, Down: []string{
+				`DROP TABLE customer_notes`, `DROP TABLE followups`, `DROP INDEX idx_inquiry_email`, `DROP INDEX idx_inquiry_due`, `DROP INDEX idx_basket_expiry`,
+				`ALTER TABLE inquiries DROP COLUMN campaign`,
+				`ALTER TABLE inquiries DROP COLUMN source`,
+				`ALTER TABLE inquiries DROP COLUMN reminded_at`,
+				`ALTER TABLE inquiries DROP COLUMN due_at`,
+				`ALTER TABLE inquiries DROP COLUMN agent_id`,
+				`ALTER TABLE products DROP COLUMN parameters`,
+				`ALTER TABLE products DROP COLUMN en_name`,
+				`ALTER TABLE products DROP COLUMN en_description`,
+				`ALTER TABLE products DROP COLUMN en_lead`,
+				`ALTER TABLE products DROP COLUMN en_origin`,
+				`ALTER TABLE products DROP COLUMN en_terms`,
+				`ALTER TABLE products DROP COLUMN template_id`,
+				`ALTER TABLE products DROP COLUMN category_id`,
+				`ALTER TABLE products DROP COLUMN brand_id`,
+				`DROP TABLE product_images`, `DROP TABLE catalog`,
+			}},
 	}
 	return append(base, extras...)
 }

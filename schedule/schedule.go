@@ -78,6 +78,16 @@ func New(articles *services.Articles, queue *services.Queue, pruneAfter time.Dur
 	return &Kernel{tasks: tasks}
 }
 
+func (k *Kernel) Trade(inquiries *services.Inquiries, notifications *services.Notifications, ttl time.Duration, backup *services.Backups, daily bool) {
+	k.tasks = append(k.tasks, Task{Name: "trade-maintenance", Expression: "every minute", Description: "清理过期询价篮和恢复中断邮件任务", Run: func(ctx context.Context, now time.Time) (string, error) { return inquiries.Maintain(ctx, now, ttl) }}, Task{Name: "follow-reminders", Expression: "every minute", Description: "发送询盘到期提醒", Run: func(ctx context.Context, now time.Time) (string, error) {
+		n, err := inquiries.Remind(ctx, now, notifications)
+		return fmt.Sprintf("已提醒 %d 条", n), err
+	}})
+	if daily {
+		k.tasks = append(k.tasks, Task{Name: "daily-backup", Expression: "daily", Description: "每日 SQLite 快照", Run: backup.Daily})
+	}
+}
+
 // Tasks 返回全部任务定义（副本）。
 func (k *Kernel) Tasks() []Task {
 	return append([]Task(nil), k.tasks...)

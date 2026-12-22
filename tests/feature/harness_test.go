@@ -73,6 +73,7 @@ func newTestEnv(t *testing.T, demo bool) *testEnv {
 		uploadsDir: filepath.Join(tmp, "uploads"),
 	}
 	t.Setenv("APP_DEBUG", "false")
+	t.Setenv("BACKUP_DIR", filepath.Join(tmp, "backups"))
 	t.Setenv("DATABASE_PATH", env.dbPath)
 	t.Setenv("RUNTIME_PATH", filepath.Join(tmp, "runtime"))
 	t.Setenv("LOG_DIR", filepath.Join(tmp, "runtime", "logs"))

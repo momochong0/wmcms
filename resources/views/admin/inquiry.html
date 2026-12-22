@@ -1,0 +1,35 @@
+{{ range .Errors }}<p role="alert" class="alert alert-error">{{ . }}</p>{{ end }}
+<a href="/admin/inquiries">← 客户询盘</a>
+<section class="panel"><h2>跟进与分配</h2>
+ <p>来源 {{ .Assignment.Source }} · 活动 {{ .Assignment.Campaign }}</p>
+ <form class="form" method="post" action="/admin/inquiries/{{ .Inquiry.ID }}/follow"><input type="hidden" name="csrf_token" value="{{ $.CSRF }}">
+ {{ if .CurrentUser.IsAdmin }}<label class="field">负责人<select name="agent"><option value="0">未分配</option>{{ range .Agents }}<option value="{{ .ID }}" {{ if eq .ID $.Assignment.AgentID }}selected{{ end }}>{{ .Name }}</option>{{ end }}</select></label>{{ end }}
+ <label class="field">下次跟进（服务器当地时间）<input name="due" type="datetime-local" value="{{ .Assignment.Due }}"></label>
+ <label class="field">跟进说明<textarea name="note" maxlength="2000" required>{{ .Assignment.Note }}</textarea></label><button class="btn btn-primary">保存跟进</button></form>
+ {{ range .Assignment.History }}<p>{{ date .Created "2006-01-02 15:04" }} · {{ .Author }} · {{ .Note }}</p>{{ end }}</section>
+{{ with .Inquiry }}
+<section class="panel">
+  <h2>{{ .Name }} · {{ .Email }}</h2>
+  <p>{{ .Company }} {{ .Country }} · {{ date .CreatedAt "2006-01-02 15:04:05" }}</p>
+  <p style="white-space:pre-wrap;overflow-wrap:anywhere">{{ .Message }}</p>
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>产品</th><th>型号</th><th>SKU</th><th>规格</th><th>采购数量</th></tr></thead>
+    <tbody>{{ range .Items }}<tr><td>{{ .Name }}</td><td>{{ .Model }}</td><td>{{ .SKU }}</td><td>{{ .Spec }}</td><td>{{ .Quantity }} {{ .Unit }}</td></tr>{{ end }}</tbody>
+  </table></div>
+  <form method="post" action="/admin/inquiries/{{ .ID }}/status" class="filter-bar">
+    <input type="hidden" name="csrf_token" value="{{ $.CSRF }}">
+    <label>当前状态 · {{ .StatusText }} <select name="status" required>
+      <option value="">选择新状态</option><option value="new">新询盘</option><option value="contacted">已联系</option>
+      <option value="quoted">已报价</option><option value="won">已成交</option><option value="lost">已流失</option><option value="spam">垃圾询盘</option>
+    </select></label>
+    <button class="btn btn-primary">更新状态</button>
+  </form>
+  <p>邮件通知 · {{ .MailState }}</p>
+  {{ if and $.CurrentUser.IsAdmin (or (eq .MailState "发送失败") (eq .MailState "未启用")) }}
+  <form method="post" action="/admin/inquiries/{{ .ID }}/retry">
+    <input type="hidden" name="csrf_token" value="{{ $.CSRF }}">
+    <button class="btn">重新发送通知</button>
+  </form>
+  {{ end }}
+</section>
+{{ end }}

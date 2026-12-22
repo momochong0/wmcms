@@ -1,0 +1,37 @@
+<section class="container trade">
+  <h1>{{ if $.English }}Inquiry list{{ else }}询价篮{{ end }}</h1>
+  {{ if .Flash }}<p role="status" class="trade-card">{{ .Flash.Message }}</p>{{ end }}
+  {{ range .Errors }}<p role="alert" class="alert alert-error">{{ . }}</p>{{ end }}
+  <p><a href="{{ $.Prefix }}/products">← {{ if $.English }}Browse products{{ else }}继续选购产品{{ end }}</a></p>
+  {{ if .Basket.Items }}
+  <div class="trade-grid">
+    <div>
+      {{ range $index, $item := .Basket.Items }}
+      <form class="trade-card" action="{{ $.Prefix }}/inquiry/basket" method="post">
+        <input type="hidden" name="csrf_token" value="{{ $.CSRF }}">
+        <input type="hidden" name="token" value="{{ $.Basket.Token }}">
+        <input type="hidden" name="index" value="{{ $index }}">
+        <h2><a href="{{ $.Prefix }}/products/{{ .ProductID }}">{{ .Name }}</a></h2>
+        <p>{{ .Model }} · {{ .SKU }}{{ if .Spec }} · {{ .Spec }}{{ end }}</p>
+        <label>{{ if $.English }}Unit{{ else }}单位{{ end }}<select name="unit">{{ range .UnitOptions }}<option {{ if eq . $item.Unit }}selected{{ end }}>{{ . }}</option>{{ end }}</select></label>
+        <label>{{ if $.English }}Quantity{{ else }}数量{{ end }}<input type="number" name="quantity" value="{{ .Quantity }}" min="1" max="1000000" required></label>
+        <button name="action" value="update">{{ if $.English }}Update{{ else }}更新数量和单位{{ end }}</button>
+        <button class="trade-remove" name="action" value="remove" formnovalidate>{{ if $.English }}Remove{{ else }}移除{{ end }}</button>
+      </form>
+      {{ end }}
+    </div>
+    <form class="trade-card" method="post" action="{{ $.Prefix }}/inquiry">
+      <input type="hidden" name="csrf_token" value="{{ $.CSRF }}">
+      <input type="hidden" name="token" value="{{ .Basket.Token }}">
+      <h2>{{ if $.English }}Contact information{{ else }}联系信息{{ end }}</h2>
+      <label>{{ if $.English }}Name *{{ else }}姓名 *{{ end }}<input name="name" autocomplete="name" value="{{ .Form.Name }}" required maxlength="100"></label>
+      <label>{{ if $.English }}Email *{{ else }}邮箱 *{{ end }}<input type="email" name="email" autocomplete="email" value="{{ .Form.Email }}" required maxlength="254"></label>
+      <label>{{ if $.English }}Company{{ else }}公司{{ end }}<input name="company" autocomplete="organization" value="{{ .Form.Company }}" maxlength="160"></label>
+      <label>{{ if $.English }}Country or region{{ else }}国家或地区{{ end }}<input name="country" autocomplete="country-name" value="{{ .Form.Country }}" maxlength="100"></label>
+      <label>{{ if $.English }}Requirements *{{ else }}采购需求 *{{ end }}<textarea name="message" rows="4" maxlength="4000" required>{{ .Form.Message }}</textarea></label>
+      <small>{{ if $.English }}We will use these details to contact you about your quote.{{ else }}提交后，我们会使用以上信息与您联系并提供报价。{{ end }}</small>
+      <p><button type="submit">{{ if $.English }}Send inquiry{{ else }}提交询盘{{ end }}</button></p>
+    </form>
+  </div>
+  {{ else }}<p>{{ if $.English }}Your inquiry list is empty.{{ else }}询价篮中暂无产品。{{ end }}</p>{{ end }}
+</section>

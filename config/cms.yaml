@@ -1,3 +1,9 @@
 # CMS 业务配置
 # schedule 进程执行定时任务内核的间隔（秒），最小 5 秒
 schedule_interval_seconds: 60
+public_url: ${APP_URL:}
+whatsapp: "${TRADE_WHATSAPP:}"
+basket_hours: ${TRADE_BASKET_HOURS:24}
+backup_dir: ${BACKUP_DIR:storage/backups}
+backup_daily: ${BACKUP_DAILY:false}
+backup_days: ${BACKUP_DAYS:30}

@@ -4,7 +4,7 @@
     <dl class="kv">
       <dt>姓名</dt><dd>{{ .User.Name }}</dd>
       <dt>邮箱</dt><dd>{{ .User.Email }}</dd>
-      <dt>角色</dt><dd>{{ if .User.IsAdmin }}管理员{{ else }}编辑{{ end }}</dd>
+      <dt>角色</dt><dd>{{ .User.RoleText }}</dd>
       <dt>状态</dt><dd>{{ if .User.Active }}正常{{ else }}已停用{{ end }}</dd>
       <dt>注册时间</dt><dd>{{ date .User.CreatedAt "2006-01-02 15:04" }}</dd>
       <dt>最后登录</dt><dd>{{ if .User.LastLoginAt }}{{ date .User.LastLoginTime "2006-01-02 15:04" }}{{ else }}—{{ end }}</dd>

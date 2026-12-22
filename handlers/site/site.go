@@ -16,20 +16,24 @@ import (
 
 // Handler 聚合公开站点处理器所需的依赖。
 type Handler struct {
-	render     *render.Renderer
-	articles   *services.Articles
-	categories *services.Categories
-	tags       *services.Tags
-	pages      *services.Pages
-	settings   *services.Settings
-	media      *services.Media
-	logger     *webman.Logger
+	publicURL, whatsapp string
+	render              *render.Renderer
+	articles            *services.Articles
+	categories          *services.Categories
+	tags                *services.Tags
+	pages               *services.Pages
+	settings            *services.Settings
+	media               *services.Media
+	products            *services.Products
+	inquiries           *services.Inquiries
+	notifications       *services.Notifications
+	logger              *webman.Logger
 }
 
 // New 创建公开站点处理器。
-func New(r *render.Renderer, articles *services.Articles, categories *services.Categories, tags *services.Tags, pages *services.Pages, settings *services.Settings, media *services.Media, logger *webman.Logger) *Handler {
+func New(r *render.Renderer, articles *services.Articles, categories *services.Categories, tags *services.Tags, pages *services.Pages, settings *services.Settings, media *services.Media, logger *webman.Logger, products *services.Products, inquiries *services.Inquiries, notifications *services.Notifications, publicURL, whatsapp string) *Handler {
 	return &Handler{
-		render:     r,
+		publicURL: strings.TrimRight(publicURL, "/"), whatsapp: whatsapp, render: r, products: products, inquiries: inquiries, notifications: notifications,
 		articles:   articles,
 		categories: categories,
 		tags:       tags,

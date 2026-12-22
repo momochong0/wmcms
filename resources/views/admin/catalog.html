@@ -1,0 +1,10 @@
+<div class="toolbar"><a href="/admin/products">← 产品管理</a><a href="/admin/catalog">新建目录项</a></div>
+{{ range .Errors }}<p class="alert alert-error">{{ . }}</p>{{ end }}
+<form class="form panel" action="/admin/catalog" method="post">
+<input type="hidden" name="csrf_token" value="{{ $.CSRF }}"><input type="hidden" name="id" value="{{ .Form.ID }}">
+<label class="field">类型<select name="kind"><option value="category">分类</option><option value="brand" {{ if eq .Form.Kind "brand" }}selected{{ end }}>品牌</option><option value="template" {{ if eq .Form.Kind "template" }}selected{{ end }}>参数模板</option></select></label>
+<label class="field">名称<input name="name" value="{{ .Form.Name }}" required></label><label class="field">英文名<input name="english" value="{{ .Form.English }}"></label>
+<label class="field">上级分类<select name="parent"><option value="0">顶级分类</option>{{ range .Catalog }}{{ if and (eq .Kind "category") (ne .ID $.Form.ID) }}<option value="{{ .ID }}" {{ if eq .ID $.Form.Parent }}selected{{ end }}>#{{ .ID }} {{ .Name }}</option>{{ end }}{{ end }}</select></label>
+<label class="field">模板参数名（每行一项）<textarea name="fields">{{ .Form.Fields }}</textarea></label><button class="btn btn-primary">保存</button></form>
+<section class="panel table-wrap"><table class="table"><thead><tr><th>名称</th><th>类型</th><th>上级</th><th>参数</th><th>操作</th></tr></thead><tbody>
+{{ range .Catalog }}<tr><td>#{{ .ID }} {{ .Name }} {{ .English }}</td><td>{{ if eq .Kind "category" }}分类{{ else if eq .Kind "brand" }}品牌{{ else }}模板{{ end }}</td><td>{{ if .Parent }}#{{ .Parent }}{{ end }}</td><td>{{ .Fields }}</td><td><a href="/admin/catalog?edit={{ .ID }}">编辑</a> <form class="inline-form" action="/admin/catalog" method="post" data-confirm="确定删除此项？"><input type="hidden" name="csrf_token" value="{{ $.CSRF }}"><input type="hidden" name="id" value="{{ .ID }}"><button class="link-btn danger" name="action" value="delete">删除</button></form></td></tr>{{ end }}</tbody></table></section>

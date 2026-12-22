@@ -58,14 +58,15 @@ func StatusLabel(s string) string {
 const (
 	RoleAdmin  = "admin"
 	RoleEditor = "editor"
+	RoleSales  = "sales"
 )
 
 // UserRoles 是全部合法用户角色。
-var UserRoles = []string{RoleAdmin, RoleEditor}
+var UserRoles = []string{RoleAdmin, RoleEditor, RoleSales}
 
 // ValidRole 判断角色是否合法。
 func ValidRole(s string) bool {
-	return s == RoleAdmin || s == RoleEditor
+	return s == RoleAdmin || s == RoleEditor || s == RoleSales
 }
 
 // RoleLabel 返回角色的中文显示名。
@@ -73,6 +74,8 @@ func RoleLabel(s string) string {
 	switch s {
 	case RoleAdmin:
 		return "管理员"
+	case RoleSales:
+		return "业务员"
 	case RoleEditor:
 		return "编辑"
 	default:
@@ -94,6 +97,9 @@ type User struct {
 
 // IsAdmin 判断用户是否为管理员。
 func (u User) IsAdmin() bool { return u.Role == RoleAdmin }
+
+func (u User) IsSales() bool    { return u.Role == RoleSales }
+func (u User) RoleText() string { return RoleLabel(u.Role) }
 
 // LastLoginTime 返回最后登录时间（未登录过时为零值）。
 func (u User) LastLoginTime() time.Time {

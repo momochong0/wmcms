@@ -122,6 +122,15 @@ func (q *Queue) Dispatch(ctx context.Context, name string, payload any) (int64, 
 
 // DispatchAt 把任务派发到指定队列，并在 availableAt 之后才可被领取。
 func (q *Queue) DispatchAt(ctx context.Context, queue, name string, payload any, availableAt time.Time) (int64, error) {
+	return q.enqueue(ctx, q.db, queue, name, payload, availableAt)
+}
+
+// DispatchTx 将任务与业务记录放入同一事务，提交后才可领取。
+func (q *Queue) DispatchTx(ctx context.Context, tx *sql.Tx, name string, payload any) (int64, error) {
+	return q.enqueue(ctx, tx, q.cfg.Name, name, payload, q.now())
+}
+
+func (q *Queue) enqueue(ctx context.Context, db dbtx, queue, name string, payload any, availableAt time.Time) (int64, error) {
 	if strings.TrimSpace(name) == "" {
 		return 0, errors.New("queue: 任务名称不能为空")
 	}
@@ -136,7 +145,7 @@ func (q *Queue) DispatchAt(ctx context.Context, queue, name string, payload any,
 		raw = []byte("{}")
 	}
 	now := q.now().Unix()
-	res, err := q.db.ExecContext(ctx,
+	res, err := db.ExecContext(ctx,
 		`INSERT INTO jobs(queue, job, payload, attempts, max_attempts, available_at, created_at, updated_at)
 		 VALUES(?,?,?,0,?,?,?,?)`,
 		queue, name, string(raw), q.cfg.MaxAttempts, availableAt.Unix(), now, now)

@@ -8,6 +8,8 @@ import (
 	"net/http"
 	"os"
 	"regexp"
+	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -67,7 +69,7 @@ type rssItem struct {
 func (h *Handler) Feed(c *webman.Context) error {
 	ctx := c.Request.Context()
 	site := h.render.Site(c)
-	base := baseURL(c)
+	base := h.origin(c)
 
 	list, err := h.articles.List(ctx, services.ArticleFilter{PublishedOnly: true, Page: 1, PerPage: 20, Sort: "newest"})
 	if err != nil {
@@ -141,7 +143,7 @@ func xmlEscape(s string) string {
 // Sitemap 输出包含首页、文章、分类、标签与独立页面的 XML 站点地图。
 func (h *Handler) Sitemap(c *webman.Context) error {
 	ctx := c.Request.Context()
-	base := baseURL(c)
+	base := h.origin(c)
 
 	var b strings.Builder
 	b.WriteString(`<?xml version="1.0" encoding="UTF-8"?>` + "\n")
@@ -162,6 +164,24 @@ func (h *Handler) Sitemap(c *webman.Context) error {
 	today := time.Now().Format("2006-01-02")
 	writeURL("/", today, "daily")
 	writeURL("/articles", today, "daily")
+	writeURL("/products", today, "daily")
+	writeURL("/en/products", today, "daily")
+	links, err := h.products.PublishedLinks(ctx)
+	if err != nil {
+		return err
+	}
+	var ids []int64
+	for id := range links {
+		ids = append(ids, id)
+	}
+	slices.Sort(ids)
+	for _, id := range ids {
+		path := "/products/" + strconv.FormatInt(id, 10)
+		writeURL(path, "", "weekly")
+		if links[id] {
+			writeURL("/en"+path, "", "weekly")
+		}
+	}
 
 	cats, err := h.categories.List(ctx)
 	if err != nil {
@@ -198,7 +218,7 @@ func (h *Handler) Sitemap(c *webman.Context) error {
 
 // Robots 输出 robots.txt，屏蔽后台与 API 路径并声明站点地图地址。
 func (h *Handler) Robots(c *webman.Context) error {
-	text := "User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\n\nSitemap: " + baseURL(c) + "/sitemap.xml\n"
+	text := "User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\n\nSitemap: " + h.origin(c) + "/sitemap.xml\n"
 	return c.String(http.StatusOK, text)
 }
 

@@ -5,9 +5,9 @@
     <p class="footer-links">
       {{ with index .Site "icp_record" }}<span>{{ . }}</span>{{ end }}
       {{ with index .Site "contact_email" }}<a href="mailto:{{ . }}">{{ . }}</a>{{ end }}
-      <a href="/feed.xml">RSS 订阅</a>
-      <a href="/sitemap.xml">站点地图</a>
-      <a href="/admin">管理后台</a>
+      <a href="/feed.xml">{{ if $.English }}RSS{{ else }}RSS 订阅{{ end }}</a>
+      <a href="/sitemap.xml">{{ if $.English }}Sitemap{{ else }}站点地图{{ end }}</a>
+      <a href="/admin">{{ if $.English }}Admin{{ else }}管理后台{{ end }}</a>
     </p>
   </div>
 </footer>
