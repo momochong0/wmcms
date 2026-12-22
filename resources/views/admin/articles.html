@@ -31,7 +31,7 @@
         {{ range .Articles }}
         <tr>
           <td>
-            <a class="row-title" href="/admin/articles/{{ .ID }}/edit">{{ .Title }}</a>
+            <a class="row-title" href="/admin/articles/{{ .ID }}/edit">{{ .Title }}</a>{{ if and $.CurrentUser.IsAdmin $.Plugins.content }} · <a href="/admin/blocks?source=article&amp;id={{ .ID }}">创建译文</a> · <a href="/admin/history/article/{{ .ID }}">历史</a>{{ end }}
             <div class="row-sub">/article/{{ .Slug }}</div>
           </td>
           <td>{{ if .CategoryName }}{{ .CategoryName }}{{ else }}<span class="muted">未分类</span>{{ end }}</td>

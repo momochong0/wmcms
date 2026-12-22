@@ -18,11 +18,15 @@ import (
 // EnqueueInquiry 在调用方事务中登记邮件任务，nil 表示未启用邮件。
 type EnqueueInquiry func(context.Context, *sql.Tx, int64) (int64, error)
 type Inquiries struct {
-	db      *sql.DB
-	enqueue EnqueueInquiry
+	Spam     func(string) bool
+	db       *sql.DB
+	enqueue  EnqueueInquiry
+	Dispatch func(context.Context, *sql.Tx, int64, string) error
 }
 
-func NewInquiries(db *sql.DB, enqueue EnqueueInquiry) *Inquiries { return &Inquiries{db, enqueue} }
+func NewInquiries(db *sql.DB, enqueue EnqueueInquiry) *Inquiries {
+	return &Inquiries{db: db, enqueue: enqueue}
+}
 
 func readBasket(ctx context.Context, db dbtx, owner string) (models.Basket, error) {
 	var b models.Basket
@@ -58,6 +62,16 @@ func checkItem(ctx context.Context, db dbtx, item models.InquiryItem) (models.In
 	}
 	if !slices.Contains(p.Specifications(), item.Spec) || !slices.Contains(p.UnitOptions(), item.Unit) {
 		return item, ValidationErrors{"items": "请选择产品提供的规格和单位"}
+	}
+	for _, option := range p.Options() {
+		if option.Spec == item.Spec {
+			p.SKU = option.SKU
+			p.MOQ = option.MOQ
+			item.Price = option.Price
+			item.Lead = option.Lead
+			item.Currency = p.Details.Currency
+			break
+		}
 	}
 	if item.Quantity < p.MOQ || item.Quantity > 1000000 {
 		return item, ValidationErrors{"quantity": fmt.Sprintf("采购数量须为 %d 至 1000000 的整数", p.MOQ)}
@@ -144,6 +158,30 @@ func (s *Inquiries) Change(ctx context.Context, owner string, ch BasketChange) e
 
 // Submit 在一次事务内消费指定版本的篮子、保存产品快照并入队。重放只返回原编号。
 func (s *Inquiries) Submit(ctx context.Context, owner, token string, in models.Contact) (int64, bool, error) {
+	return s.submit(ctx, owner, token, in, false)
+}
+func (s *Inquiries) Contact(ctx context.Context, owner, token string, in models.Contact) (int64, bool, error) {
+	if token == "" || owner == "" {
+		return 0, false, staleBasket()
+	}
+	return s.submit(ctx, owner, "contact-"+token, in, true)
+}
+func (s *Inquiries) submit(ctx context.Context, owner, token string, in models.Contact, direct bool) (int64, bool, error) {
+	for _, v := range []string{in.Info.Phone, in.Info.WhatsApp, in.Info.Port, in.Info.Website} {
+		if len(v) > 250 {
+			return 0, false, ValidationErrors{"contact": "联系信息过长"}
+		}
+	}
+	if !slices.Contains([]string{"", "quote", "sample", "custom", "catalog", "partner", "general"}, in.Info.Kind) {
+		return 0, false, ValidationErrors{"kind": "请选择有效类型"}
+	}
+	if len(in.Attachment) > 0 {
+		ext, err := AttachmentType(in.Attachment)
+		if err != nil {
+			return 0, false, err
+		}
+		in.Info.FileType = ext
+	}
 	in.Name = strings.TrimSpace(in.Name)
 	in.Email = strings.TrimSpace(in.Email)
 	in.Message = strings.TrimSpace(in.Message)
@@ -158,13 +196,26 @@ func (s *Inquiries) Submit(ctx context.Context, owner, token string, in models.C
 	defer tx.Rollback()
 	var raw string
 	var id int64
-	err = tx.QueryRowContext(ctx, "DELETE FROM inquiry_baskets WHERE owner=? AND token=? RETURNING items", owner, token).Scan(&raw)
-	if errors.Is(err, sql.ErrNoRows) {
-		err = tx.QueryRowContext(ctx, "SELECT id FROM inquiries WHERE token=? AND owner=?", token, owner).Scan(&id)
-		if errors.Is(err, sql.ErrNoRows) {
-			return 0, false, staleBasket()
+	if direct {
+		_, err = tx.ExecContext(ctx, "UPDATE inquiries SET token=token WHERE token=?", token)
+		if err != nil {
+			return 0, false, err
 		}
-		return id, false, err
+		err = tx.QueryRowContext(ctx, "SELECT id FROM inquiries WHERE token=? AND owner=?", token, owner).Scan(&id)
+		if !errors.Is(err, sql.ErrNoRows) {
+			return id, false, err
+		}
+		raw = "[]"
+		err = nil
+	} else {
+		err = tx.QueryRowContext(ctx, "DELETE FROM inquiry_baskets WHERE owner=? AND token=? RETURNING items", owner, token).Scan(&raw)
+		if errors.Is(err, sql.ErrNoRows) {
+			err = tx.QueryRowContext(ctx, "SELECT id FROM inquiries WHERE token=? AND owner=?", token, owner).Scan(&id)
+			if errors.Is(err, sql.ErrNoRows) {
+				return 0, false, staleBasket()
+			}
+			return id, false, err
+		}
 	}
 	if err != nil {
 		return 0, false, err
@@ -173,7 +224,7 @@ func (s *Inquiries) Submit(ctx context.Context, owner, token string, in models.C
 	if err = json.Unmarshal([]byte(raw), &items); err != nil {
 		return 0, false, err
 	}
-	if len(items) == 0 {
+	if len(items) == 0 && !direct {
 		return 0, false, staleBasket()
 	}
 	for idx, item := range items {
@@ -191,7 +242,25 @@ func (s *Inquiries) Submit(ctx context.Context, owner, token string, in models.C
 	if err != nil {
 		return 0, false, err
 	}
-	if s.enqueue != nil {
+	meta, err := json.Marshal(in.Info)
+	if err != nil {
+		return 0, false, err
+	}
+	if _, err = tx.ExecContext(ctx, "UPDATE inquiries SET info=?,attachment=? WHERE id=?", string(meta), in.Attachment, id); err != nil {
+		return 0, false, err
+	}
+	spam := s.Spam != nil && s.Spam(in.Message)
+	if spam {
+		if _, err = tx.ExecContext(ctx, "UPDATE inquiries SET status='spam' WHERE id=?", id); err != nil {
+			return 0, false, err
+		}
+	}
+	if !spam && s.Dispatch != nil {
+		if err = s.Dispatch(ctx, tx, id, in.Email); err != nil {
+			return 0, false, err
+		}
+	}
+	if !spam && s.enqueue != nil {
 		if err = s.queueMail(ctx, tx, id); err != nil {
 			return 0, false, err
 		}
@@ -223,15 +292,42 @@ func (s *Inquiries) List(ctx context.Context, page int, unsent bool) ([]models.I
 
 // ListAssigned 以负责人限定列表及计数，零值用于管理员。
 func (s *Inquiries) ListAssigned(ctx context.Context, page int, unsent bool, scope int64) ([]models.Inquiry, int, error) {
+	return s.Filter(ctx, InquiryFilter{Page: page, Unsent: unsent, Scope: scope})
+}
+
+type InquiryFilter struct {
+	Page                                                int
+	Scope                                               int64
+	Unsent                                              bool
+	Q, Country, Status, Agent, Product, Start, End, Due string
+}
+
+func (s *Inquiries) Filter(ctx context.Context, f InquiryFilter) ([]models.Inquiry, int, error) {
+	page, unsent := f.Page, f.Unsent
 	from := inquiryFrom + " WHERE (?=0 OR i.agent_id=?)"
+	args := []any{f.Scope, f.Scope}
+	for _, test := range []struct{ v, q string }{{f.Q, "instr(lower(i.name||' '||i.company||' '||i.email),lower(?))>0"}, {f.Country, "i.country=? COLLATE NOCASE"}, {f.Status, "i.status=?"}, {f.Agent, "coalesce(i.agent_id,0)=?+0"}, {f.Product, "instr(lower(i.items),lower(?))>0"}, {f.Start, "date(i.created_at,'unixepoch','localtime')>=?"}, {f.End, "date(i.created_at,'unixepoch','localtime')<=?"}} {
+		if test.v != "" {
+			from += " AND " + test.q
+			args = append(args, test.v)
+		}
+	}
+	if f.Due == "today" || f.Due == "overdue" {
+		from += " AND i.status NOT IN ('won','lost','spam')"
+		if f.Due == "today" {
+			from += " AND date(i.due_at,'unixepoch','localtime')=date('now','localtime')"
+		} else {
+			from += " AND i.due_at<unixepoch()"
+		}
+	}
 	if unsent {
 		from += " AND i.sent_at IS NULL"
 	}
 	var n int
-	if err := s.db.QueryRowContext(ctx, "SELECT count(*)"+from, scope, scope).Scan(&n); err != nil {
+	if err := s.db.QueryRowContext(ctx, "SELECT count(*)"+from, args...).Scan(&n); err != nil {
 		return nil, 0, err
 	}
-	rows, err := s.db.QueryContext(ctx, "SELECT i.id,i.name,i.company,i.country,i.status,i.created_at,"+mailState+from+" ORDER BY i.id DESC LIMIT 12 OFFSET ?", scope, scope, (max(1, min(page, (n+11)/12))-1)*12)
+	rows, err := s.db.QueryContext(ctx, "SELECT i.id,i.name,i.email,i.company,i.country,i.status,i.created_at,"+mailState+from+" ORDER BY i.id DESC LIMIT 12 OFFSET ?", append(args, (max(1, min(page, (n+11)/12))-1)*12)...)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -240,7 +336,7 @@ func (s *Inquiries) ListAssigned(ctx context.Context, page int, unsent bool, sco
 	for rows.Next() {
 		var i models.Inquiry
 		var created int64
-		if err = rows.Scan(&i.ID, &i.Name, &i.Company, &i.Country, &i.Status, &created, &i.MailState); err != nil {
+		if err = rows.Scan(&i.ID, &i.Name, &i.Email, &i.Company, &i.Country, &i.Status, &created, &i.MailState); err != nil {
 			return nil, 0, err
 		}
 		i.CreatedAt = timeFromUnix(created)
@@ -256,8 +352,8 @@ func (s *Inquiries) Get(ctx context.Context, id int64) (models.Inquiry, error) {
 func (s *Inquiries) GetAssigned(ctx context.Context, id, scope int64) (models.Inquiry, error) {
 	var i models.Inquiry
 	var created int64
-	var raw string
-	err := s.db.QueryRowContext(ctx, "SELECT i.id,i.name,i.email,i.company,i.country,i.message,i.items,i.created_at,i.status,"+mailState+inquiryFrom+" WHERE i.id=? AND (?=0 OR i.agent_id=?)", id, scope, scope).Scan(&i.ID, &i.Name, &i.Email, &i.Company, &i.Country, &i.Message, &raw, &created, &i.Status, &i.MailState)
+	var raw, info string
+	err := s.db.QueryRowContext(ctx, "SELECT i.id,i.name,i.email,i.company,i.country,i.info,i.message,i.items,i.created_at,i.status,"+mailState+inquiryFrom+" WHERE i.id=? AND (?=0 OR i.agent_id=?)", id, scope, scope).Scan(&i.ID, &i.Name, &i.Email, &i.Company, &i.Country, &info, &i.Message, &raw, &created, &i.Status, &i.MailState)
 	if errors.Is(err, sql.ErrNoRows) {
 		return i, ErrNotFound
 	}
@@ -265,6 +361,9 @@ func (s *Inquiries) GetAssigned(ctx context.Context, id, scope int64) (models.In
 		return i, err
 	}
 	i.CreatedAt = timeFromUnix(created)
+	if err = json.Unmarshal([]byte(info), &i.Info); err != nil {
+		return i, err
+	}
 	err = json.Unmarshal([]byte(raw), &i.Items)
 	return i, err
 }
@@ -298,7 +397,7 @@ func (s *Inquiries) Retry(ctx context.Context, id int64) error {
 		return err
 	}
 	var eligible bool
-	err = tx.QueryRowContext(ctx, "SELECT i.sent_at IS NULL AND j.id IS NULL"+inquiryFrom+" WHERE i.id=?", id).Scan(&eligible)
+	err = tx.QueryRowContext(ctx, "SELECT i.status<>'spam' AND i.sent_at IS NULL AND j.id IS NULL"+inquiryFrom+" WHERE i.id=?", id).Scan(&eligible)
 	if errors.Is(err, sql.ErrNoRows) {
 		return ErrNotFound
 	}

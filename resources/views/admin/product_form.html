@@ -23,10 +23,37 @@
 <label class="field">英文交期<textarea name="en_lead">{{ .Form.EnglishLead }}</textarea></label>
 <label class="field">英文贸易条款<textarea name="en_terms">{{ .Form.EnglishTerms }}</textarea></label>
 <label class="field">英文说明<textarea name="en_description">{{ .Form.EnglishDescription }}</textarea></label>
-  <label class="field">发布状态<select name="status">
+  <details><summary>外贸信息、独立规格与搜索优化</summary>
+<label class="field">参考价格<textarea name="extra_Price" rows="1">{{ .Form.Details.Price }}</textarea></label>
+<label class="field">币种<textarea name="extra_Currency" rows="1">{{ .Form.Details.Currency }}</textarea></label>
+<label class="field">阶梯价格<textarea name="extra_Tiers" rows="1">{{ .Form.Details.Tiers }}</textarea></label>
+<label class="field">供货能力<textarea name="extra_Capacity" rows="1">{{ .Form.Details.Capacity }}</textarea></label>
+<label class="field">装运港<textarea name="extra_Port" rows="1">{{ .Form.Details.Port }}</textarea></label>
+<label class="field">付款方式<textarea name="extra_Payment" rows="1">{{ .Form.Details.Payment }}</textarea></label>
+<label class="field">包装方式<textarea name="extra_Packaging" rows="1">{{ .Form.Details.Packaging }}</textarea></label>
+<label class="field">样品政策<textarea name="extra_Sample" rows="1">{{ .Form.Details.Sample }}</textarea></label>
+<label class="field">OEM<textarea name="extra_OEM" rows="1">{{ .Form.Details.OEM }}</textarea></label>
+<label class="field">ODM<textarea name="extra_ODM" rows="1">{{ .Form.Details.ODM }}</textarea></label>
+<label class="field">定制服务<textarea name="extra_Custom" rows="1">{{ .Form.Details.Custom }}</textarea></label>
+<label class="field">质保<textarea name="extra_Warranty" rows="1">{{ .Form.Details.Warranty }}</textarea></label>
+<label class="field">认证<textarea name="extra_Certificates" rows="1">{{ .Form.Details.Certificates }}</textarea></label>
+<label class="field">海关编码<textarea name="extra_HSCode" rows="1">{{ .Form.Details.HSCode }}</textarea></label>
+<label class="field">毛重与净重<textarea name="extra_Weight" rows="1">{{ .Form.Details.Weight }}</textarea></label>
+<label class="field">包装尺寸<textarea name="extra_Dimensions" rows="1">{{ .Form.Details.Dimensions }}</textarea></label>
+<label class="field">标签<textarea name="extra_Tags" rows="1">{{ .Form.Details.Tags }}</textarea></label>
+<label class="field">产品短地址（小写字母开头）<textarea name="extra_Slug" rows="1">{{ .Form.Details.Slug }}</textarea></label>
+<label class="field">SEO 标题<textarea name="extra_Title" rows="1">{{ .Form.Details.Title }}</textarea></label>
+<label class="field">SEO 描述<textarea name="extra_Description" rows="1">{{ .Form.Details.Description }}</textarea></label>
+<label class="field">英文 SEO 标题<textarea name="extra_EnTitle" rows="1">{{ .Form.Details.EnTitle }}</textarea></label>
+<label class="field">英文 SEO 描述<textarea name="extra_EnDescription" rows="1">{{ .Form.Details.EnDescription }}</textarea></label>
+<label class="field">英文参数，每行名称=值<textarea name="extra_EnParams" rows="4">{{ .Form.Details.EnParams }}</textarea></label>
+<label class="field">独立规格（每行 规格|SKU|起订量|价格|交期，可追加 |相册图片编号）<textarea name="extra_Variants" rows="4">{{ .Form.Details.Variants }}</textarea></label>
+</details><label class="field">发布状态<select name="status">
     <option value="draft" {{ if eq .Form.Status "draft" }}selected{{ end }}>草稿</option>
     <option value="published" {{ if eq .Form.Status "published" }}selected{{ end }}>已发布</option>
     <option value="offline" {{ if eq .Form.Status "offline" }}selected{{ end }}>已下架</option>
   </select></label>
   <button class="btn btn-primary">保存产品</button> <a href="/admin/products">取消</a>
 </form>
+
+{{ if .Form.ID }}<form class="panel filter-bar" method="post" action="/admin/products/{{ .Form.ID }}/copy"><input type="hidden" name="csrf_token" value="{{ .CSRF }}"><input name="sku" placeholder="新 SKU" required><button class="btn">复制已保存版本为草稿</button></form>{{ end }}

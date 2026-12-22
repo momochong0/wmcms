@@ -1,0 +1,1 @@
+<section class="container trade"><h1>{{ if .English }}Downloads{{ else }}资料下载{{ end }}</h1><div class="trade-grid">{{ range .Documents }}<a class="trade-card" href="{{ $.Prefix }}/downloads/{{ .ID }}">{{ .Label }} · {{ .Title }} ↓ PDF</a>{{ else }}{{ if .English }}No documents yet.{{ else }}暂无资料。{{ end }}{{ end }}</div></section>

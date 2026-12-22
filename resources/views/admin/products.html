@@ -1,4 +1,4 @@
-<div class="toolbar"><a href="/admin/catalog">分类、品牌及参数模板</a><a href="/products">查看前台产品</a><a class="btn btn-primary" href="/admin/products/create">新建产品</a></div>
+<div class="toolbar"><a href="/admin/products/trash">回收站</a>{{ if and .CurrentUser.IsAdmin .Plugins.batch }}<a href="/admin/batch">批量管理</a>{{ end }}<a href="/admin/catalog">分类、品牌及参数模板</a><a href="/products">查看前台产品</a><a class="btn btn-primary" href="/admin/products/create">新建产品</a></div>
 <nav class="filter-bar" aria-label="翻译筛选">
   <a class="btn {{ if not .MissingEnglish }}btn-primary{{ end }}" href="/admin/products">全部产品</a>
   <a class="btn {{ if .MissingEnglish }}btn-primary{{ end }}" href="/admin/products?translation=missing">待翻译</a>
@@ -7,7 +7,7 @@
   <table class="table">
     <thead><tr><th>产品名称</th><th>型号</th><th>SKU</th><th>起订量</th><th>状态</th><th>英文版</th></tr></thead>
     <tbody>{{ range .Products }}
-      <tr><td><a href="/admin/products/{{ .ID }}/edit">{{ .Name }}</a></td><td>{{ .Model }}</td><td>{{ .SKU }}</td><td>{{ .MOQ }}</td><td>{{ .StatusText }}</td><td>{{ if .EnglishName }}{{ if eq .Status "published" }}<a href="/en/products/{{ .ID }}">查看英文版</a>{{ else }}已翻译{{ end }}{{ else }}<a href="/admin/products/{{ .ID }}/edit#translation">填写译文</a>{{ end }}</td></tr>
+      <tr><td>#{{ .ID }} <a href="/admin/products/{{ .ID }}/edit">{{ .Name }}</a> · <a href="/admin/products/{{ .ID }}/versions">版本与删除</a></td><td>{{ .Model }}</td><td>{{ .SKU }}</td><td>{{ .MOQ }}</td><td>{{ .StatusText }}</td><td>{{ if .EnglishName }}{{ if eq .Status "published" }}<a href="/en/products/{{ .ID }}">查看英文版</a>{{ else }}已翻译{{ end }}{{ else }}<a href="/admin/products/{{ .ID }}/edit#translation">填写译文</a>{{ end }}</td></tr>
     {{ else }}<tr><td colspan="6">{{ if .MissingEnglish }}没有待翻译产品。{{ else }}尚未添加产品。{{ end }}</td></tr>{{ end }}</tbody>
   </table>
 </section>

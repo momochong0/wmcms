@@ -2,7 +2,7 @@
   <h1>{{ if $.English }}Inquiry list{{ else }}询价篮{{ end }}</h1>
   {{ if .Flash }}<p role="status" class="trade-card">{{ .Flash.Message }}</p>{{ end }}
   {{ range .Errors }}<p role="alert" class="alert alert-error">{{ . }}</p>{{ end }}
-  <p><a href="{{ $.Prefix }}/products">← {{ if $.English }}Browse products{{ else }}继续选购产品{{ end }}</a></p>
+  <p><a href="{{ $.Prefix }}/contact">{{ if .English }}Contact us without products{{ else }}无需选品，直接咨询{{ end }}</a> · <a href="{{ $.Prefix }}/products">← {{ if $.English }}Browse products{{ else }}继续选购产品{{ end }}</a></p>
   {{ if .Basket.Items }}
   <div class="trade-grid">
     <div>
@@ -20,7 +20,7 @@
       </form>
       {{ end }}
     </div>
-    <form class="trade-card" method="post" action="{{ $.Prefix }}/inquiry">
+    <form enctype="multipart/form-data" class="trade-card" method="post" action="{{ $.Prefix }}/inquiry">
       <input type="hidden" name="csrf_token" value="{{ $.CSRF }}">
       <input type="hidden" name="token" value="{{ .Basket.Token }}">
       <h2>{{ if $.English }}Contact information{{ else }}联系信息{{ end }}</h2>
@@ -28,7 +28,12 @@
       <label>{{ if $.English }}Email *{{ else }}邮箱 *{{ end }}<input type="email" name="email" autocomplete="email" value="{{ .Form.Email }}" required maxlength="254"></label>
       <label>{{ if $.English }}Company{{ else }}公司{{ end }}<input name="company" autocomplete="organization" value="{{ .Form.Company }}" maxlength="160"></label>
       <label>{{ if $.English }}Country or region{{ else }}国家或地区{{ end }}<input name="country" autocomplete="country-name" value="{{ .Form.Country }}" maxlength="100"></label>
-      <label>{{ if $.English }}Requirements *{{ else }}采购需求 *{{ end }}<textarea name="message" rows="4" maxlength="4000" required>{{ .Form.Message }}</textarea></label>
+      <label>{{ if .English }}Request type{{ else }}咨询类型{{ end }}<select name="kind">{{ range .RequestKinds }}<option value="{{ .Key }}" {{ if eq .Key $.Form.Info.Kind }}selected{{ end }}>{{ if $.English }}{{ .EN }}{{ else }}{{ .ZH }}{{ end }}</option>{{ end }}</select></label>
+<label>{{ if .English }}Phone{{ else }}联系电话{{ end }}<input type="tel" name="phone" value="{{ .Form.Info.Phone }}"></label><label>WhatsApp<input name="whatsapp" value="{{ .Form.Info.WhatsApp }}"></label>
+<label>{{ if .English }}Website{{ else }}公司网站{{ end }}<input name="website" value="{{ .Form.Info.Website }}"></label><label>{{ if .English }}Destination port{{ else }}目的港{{ end }}<input name="port" value="{{ .Form.Info.Port }}"></label>
+<label>{{ if .English }}Drawing (reselect after an error){{ else }}图纸附件（校验失败后请重新选择）{{ end }} · PDF/JPG/PNG ≤ 5 MB<input type="file" name="attachment" accept=".pdf,.jpg,.jpeg,.png"></label>
+{{ range .ExtraFields }}<label>{{ if $.English }}{{ .EN }}{{ else }}{{ .ZH }}{{ end }}{{ if .Required }} *{{ end }}<input name="extra_{{ .Key }}" maxlength="300" value="{{ if $.Form.Info.Custom }}{{ index $.Form.Info.Custom .Key }}{{ end }}" {{ if .Required }}required{{ end }}></label>{{ end }}
+<label>{{ if $.English }}Requirements *{{ else }}采购需求 *{{ end }}<textarea name="message" rows="4" maxlength="4000" required>{{ .Form.Message }}</textarea></label>
       <small>{{ if $.English }}We will use these details to contact you about your quote.{{ else }}提交后，我们会使用以上信息与您联系并提供报价。{{ end }}</small>
       <p><button type="submit">{{ if $.English }}Send inquiry{{ else }}提交询盘{{ end }}</button></p>
     </form>

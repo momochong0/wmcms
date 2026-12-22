@@ -3,6 +3,7 @@ package admin
 import (
 	"errors"
 	"fmt"
+	"github.com/momochong0/wmcms/plugins"
 	"net/http"
 
 	"github.com/momochong0/webmango/go/webman"
@@ -48,6 +49,23 @@ func (h *Handler) MediaUpload(c *webman.Context) error {
 	var uploadedBy int64
 	if u := h.currentUser(c); u != nil {
 		uploadedBy = u.ID
+	}
+	if plugins.Active(c, "images") && c.Request.MultipartForm != nil && len(c.Request.MultipartForm.File["file"]) > 1 {
+		files := c.Request.MultipartForm.File["file"]
+		if len(files) > 20 {
+			return h.renderMedia(c, 422, map[string]string{"file": "一次最多 20 张"})
+		}
+		for i, file := range files {
+			m, e := h.media.Store(ctx, file, uploadedBy)
+			if e != nil {
+				if _, ok := validationErrors(e); ok {
+					return h.renderMedia(c, 422, map[string]string{"file": fmt.Sprintf("已保存前 %d 张，第 %d 张上传失败，请检查格式和大小", i, i+1)})
+				}
+				return e
+			}
+			h.recordAudit(c, h.currentUser(c), "media.upload", "批量上传图片", "media", &m.ID)
+		}
+		return h.flash(c, "/admin/media", middleware.FlashSuccess, fmt.Sprintf("已上传 %d 张图片", len(files)))
 	}
 	m, err := h.media.Store(ctx, fh, uploadedBy)
 	if err != nil {

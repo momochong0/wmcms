@@ -3,6 +3,7 @@ package bootstrap
 import (
 	"database/sql"
 	"fmt"
+	"github.com/momochong0/wmcms/plugins"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -103,6 +104,8 @@ func Setup(rt *webman.Runtime) error {
 	app := rt.App
 	base := app.RootDir()
 	cfg := app.Config()
+	extensions := plugins.New(cfg)
+	webman.Set(extensions)
 	logger := app.Logger()
 
 	// 1. 确保默认模板与静态资源已释放到 resources/（已存在的文件不覆盖）。
@@ -189,10 +192,21 @@ func Setup(rt *webman.Runtime) error {
 	var mailer jobs.InquiryMailer
 	if cfg.Bool("mail.enabled", false) {
 		enqueue = jobs.InquiryDispatcher(queue)
-		mailer = services.SMTP{Host: cfg.String("mail.host", ""), Port: cfg.Int("mail.port", 587), User: cfg.String("mail.username", ""), Password: cfg.String("mail.password", ""), From: cfg.String("mail.from", ""), To: cfg.String("mail.to", "")}
+		smtp := services.SMTP{Host: cfg.String("mail.host", ""), Port: cfg.Int("mail.port", 587), User: cfg.String("mail.username", ""), Password: cfg.String("mail.password", ""), From: cfg.String("mail.from", ""), To: cfg.String("mail.to", "")}
+		mailer = plugins.Mail{DB: db, Recipients: smtp.To, Receipts: extensions.Enabled["receipts"], Chinese: cfg.String("mail.receipt_zh", "已收到咨询 {number}。我们将尽快联系您。"), English: cfg.String("mail.receipt_en", "We have received your inquiry {number}. We will contact you soon."), Deliver: smtp.Deliver}
 	}
 	inquiries := services.NewInquiries(db, enqueue)
+	if extensions.Enabled["dispatch"] {
+		rules, e := plugins.Rules(cfg.String("plugins.rules", ""))
+		if e != nil {
+			return e
+		}
+		inquiries.Dispatch = plugins.Dispatcher(rules, extensions.Enabled["crm"])
+	}
 	webman.Set(products)
+	if extensions.Enabled["antispam"] {
+		inquiries.Spam = plugins.SpamFilter(cfg.String("plugins.spam", ""))
+	}
 	webman.Set(inquiries)
 	jobs.RegisterAll(queue, articles, inquiries, mailer)
 	hub := realtime.NewHub()
@@ -208,6 +222,19 @@ func Setup(rt *webman.Runtime) error {
 	webman.Set(backup)
 	kernel.Trade(inquiries, notifications, time.Duration(max(1, cfg.Int("cms.basket_hours", 24)))*time.Hour, backup, cfg.Bool("cms.backup_daily", false))
 	// 6. 注册到 webmango 容器，供路由、处理器、CLI 命令与自定义进程解析。
+	sitePath := func(key string) string {
+		p := cfg.String("plugins."+key, "")
+		if p == "" {
+			return ""
+		}
+		return database.ResolvePath(base, p)
+	}
+	kernel.Operations(inquiries, notifications, backup, extensions.Enabled["operations"], extensions.Enabled["sitebackup"], base, uploadsDir, sitePath("site_dir"), sitePath("mirror"))
+	webman.Set(&plugins.SecondFactor{DB: db, Accounts: cfg.String("plugins.accounts", "")})
+	webman.Set(&plugins.Integrations{SyncURL: cfg.String("plugins.sync_url", ""), ApplyPrice: services.ApplyERPPrice, AIURL: cfg.String("plugins.ai_url", ""), AIKey: cfg.String("plugins.ai_key", ""), Model: cfg.String("plugins.ai_model", ""), ERPURL: cfg.String("plugins.erp_url", ""), ERPKey: cfg.String("plugins.erp_key", ""), ChatURL: cfg.String("plugins.chat_url", "")})
+	extensions.DB = db
+	webman.Set(&services.Access{DB: db})
+	webman.Set(&services.Videos{DB: db, Dir: filepath.Join(uploadsDir, "videos"), FFmpeg: cfg.String("plugins.ffmpeg", "ffmpeg")})
 	webman.Set(db)
 	webman.Set(authSvc)
 	webman.Set(articles)

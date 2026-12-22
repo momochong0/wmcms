@@ -1,4 +1,5 @@
 </main>
+<nav class="mobile-trade"><a href="{{ if .English }}/en{{ end }}/products">{{ if .English }}Products{{ else }}产品{{ end }}</a><a href="{{ if .English }}/en{{ end }}/inquiry">{{ if .English }}Inquiry list{{ else }}询价篮{{ end }}</a><a href="{{ if .English }}/en{{ end }}/contact">{{ if .English }}Contact{{ else }}联系{{ end }}</a>{{ if .WhatsApp }}<a href="{{ .WhatsApp }}" rel="noopener noreferrer">WhatsApp</a>{{ end }}</nav>
 <footer class="site-footer">
   <div class="container footer-inner">
     <p class="footer-text">{{ index .Site "footer_text" }}</p>

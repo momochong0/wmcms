@@ -1,0 +1,1 @@
+<section class="panel"><h2>站点健康</h2><p>SQLite 查询正常 · 失败任务 {{ .Health.Failed }} · 其中邮件 {{ .Health.Mail }} · 延迟超过 15 分钟 {{ .Health.Delayed }}</p><p><a href="/admin/inquiries?due=overdue">逾期跟进 {{ .Health.Overdue }}</a> · <a href="/admin/inquiries?unsent=1">未发送的通知</a></p><p>启用调度进程后，异常会通过站内通知提醒管理员，同类问题每天最多一次。</p></section>

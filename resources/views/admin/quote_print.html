@@ -1,0 +1,3 @@
+<article class="panel printable"><header><h1>{{ if .Invoice }}Proforma Invoice{{ else }}Quotation{{ end }} #{{ .Quote.ID }}</h1><h2>{{ index .Site "site_title" }}</h2><p>{{ index .Site "contact_email" }}</p></header>
+<p>{{ date .Quote.Created "2006-01-02" }} · RFQ #{{ .Inquiry.ID }} · {{ .Quote.Currency }}</p><h2>Bill to</h2><p>{{ .Inquiry.Company }} · {{ .Inquiry.Name }} · {{ .Inquiry.Country }}</p><p>{{ .Inquiry.Email }}</p>
+<h2>Items and prices</h2><div style="white-space:pre-wrap">{{ .Quote.Lines }}</div><h2>Terms</h2><div style="white-space:pre-wrap">{{ .Quote.Terms }}</div></article><p class="print-help">使用浏览器打印或另存为 PDF。请在发送前核对报价明细和合计。</p>

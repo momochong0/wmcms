@@ -1,27 +1,45 @@
-<section class="container trade">
+<section class="container trade"><script type="application/ld+json">{{ .Schema }}</script>
   <a href="{{ .Prefix }}/products">← {{ if $.English }}Products{{ else }}全部产品{{ end }}</a>
-  {{ with .Product }}
+  <nav aria-label="Breadcrumb"><a href="{{ .Prefix }}/products">{{ if .English }}Products{{ else }}产品中心{{ end }}</a> / {{ .Product.Name }}</nav>{{ with .Product }}
   {{ if $.AlternateEN }}<a href="{{ if $.English }}{{ $.AlternateZH }}{{ else }}{{ $.AlternateEN }}{{ end }}">{{ if $.English }}中文{{ else }}English{{ end }}</a>{{ end }}<h1>{{ .Name }}</h1>
   <div class="trade-grid">
     <article class="trade-card">
-      {{ if .Images }}<img class="product-cover" src="/media/{{ index .Images 0 }}" alt="{{ .Name }}"><div class="gallery">{{ range .Images }}<a href="/media/{{ . }}" target="_blank" rel="noopener"><img src="/media/{{ . }}" alt="{{ $.Product.Name }}" loading="lazy"></a>{{ end }}</div>{{ end }}
+      {{ if .Images }}<img class="product-cover" {{ if $.Plugins.images }}srcset="/media/{{ index .Images 0 }}?w=320 320w, /media/{{ index .Images 0 }}?w=640 640w, /media/{{ index .Images 0 }}?w=1200 1200w" sizes="(max-width: 700px) 94vw, 40vw"{{ end }} src="/media/{{ index .Images 0 }}" alt="{{ .Name }}"><div class="gallery">{{ range .Images }}<a href="/media/{{ . }}" target="_blank" rel="noopener"><img src="/media/{{ . }}{{ if $.Plugins.images }}?w=320&amp;crop=1{{ end }}" alt="{{ $.Product.Name }}" loading="lazy"></a>{{ end }}</div>{{ end }}
 <h2>{{ if $.English }}Product details{{ else }}产品信息{{ end }}</h2><p>{{ .Brand }}</p>
 {{ if .Attributes }}<table class="product-attributes"><caption>{{ if $.English }}Specifications{{ else }}技术参数{{ end }}</caption><tbody>{{ range .Attributes }}<tr><th scope="row">{{ .Name }}</th><td>{{ .Value }}</td></tr>{{ end }}</tbody></table>{{ end }}
       <p>{{ if $.English }}Model{{ else }}型号{{ end }} {{ .Model }} · SKU {{ .SKU }}</p>
       {{ if .Origin }}<p>{{ if $.English }}Origin{{ else }}原产地{{ end }} {{ .Origin }}</p>{{ end }}
       {{ if .LeadTime }}<p>{{ if $.English }}Lead time{{ else }}交货周期{{ end }} {{ .LeadTime }}</p>{{ end }}
       {{ if .Terms }}<p>{{ if $.English }}Trade terms{{ else }}贸易条款{{ end }} {{ .Terms }}</p>{{ end }}
-      <p class="trade-copy">{{ .Description }}</p>
-    </article>
+      <table class="product-attributes"><tbody>
+{{ if .Details.Price }}<tr><th scope="row">{{ if $.English }}Price{{ else }}参考价格{{ end }}</th><td>{{ .Details.Price }}</td></tr>{{ end }}
+{{ if .Details.Currency }}<tr><th scope="row">{{ if $.English }}Currency{{ else }}币种{{ end }}</th><td>{{ .Details.Currency }}</td></tr>{{ end }}
+{{ if .Details.Tiers }}<tr><th scope="row">{{ if $.English }}Tiers{{ else }}阶梯价格{{ end }}</th><td>{{ .Details.Tiers }}</td></tr>{{ end }}
+{{ if .Details.Capacity }}<tr><th scope="row">{{ if $.English }}Capacity{{ else }}供货能力{{ end }}</th><td>{{ .Details.Capacity }}</td></tr>{{ end }}
+{{ if .Details.Port }}<tr><th scope="row">{{ if $.English }}Port{{ else }}装运港{{ end }}</th><td>{{ .Details.Port }}</td></tr>{{ end }}
+{{ if .Details.Payment }}<tr><th scope="row">{{ if $.English }}Payment{{ else }}付款方式{{ end }}</th><td>{{ .Details.Payment }}</td></tr>{{ end }}
+{{ if .Details.Packaging }}<tr><th scope="row">{{ if $.English }}Packaging{{ else }}包装方式{{ end }}</th><td>{{ .Details.Packaging }}</td></tr>{{ end }}
+{{ if .Details.Sample }}<tr><th scope="row">{{ if $.English }}Sample{{ else }}样品政策{{ end }}</th><td>{{ .Details.Sample }}</td></tr>{{ end }}
+{{ if .Details.OEM }}<tr><th scope="row">{{ if $.English }}OEM{{ else }}OEM{{ end }}</th><td>{{ .Details.OEM }}</td></tr>{{ end }}
+{{ if .Details.ODM }}<tr><th scope="row">{{ if $.English }}ODM{{ else }}ODM{{ end }}</th><td>{{ .Details.ODM }}</td></tr>{{ end }}
+{{ if .Details.Custom }}<tr><th scope="row">{{ if $.English }}Custom{{ else }}定制服务{{ end }}</th><td>{{ .Details.Custom }}</td></tr>{{ end }}
+{{ if .Details.Warranty }}<tr><th scope="row">{{ if $.English }}Warranty{{ else }}质保{{ end }}</th><td>{{ .Details.Warranty }}</td></tr>{{ end }}
+{{ if .Details.Certificates }}<tr><th scope="row">{{ if $.English }}Certificates{{ else }}认证{{ end }}</th><td>{{ .Details.Certificates }}</td></tr>{{ end }}
+{{ if .Details.HSCode }}<tr><th scope="row">{{ if $.English }}HSCode{{ else }}海关编码{{ end }}</th><td>{{ .Details.HSCode }}</td></tr>{{ end }}
+{{ if .Details.Weight }}<tr><th scope="row">{{ if $.English }}Weight{{ else }}毛重与净重{{ end }}</th><td>{{ .Details.Weight }}</td></tr>{{ end }}
+{{ if .Details.Dimensions }}<tr><th scope="row">{{ if $.English }}Dimensions{{ else }}包装尺寸{{ end }}</th><td>{{ .Details.Dimensions }}</td></tr>{{ end }}
+{{ if .Details.Tags }}<tr><th scope="row">{{ if $.English }}Tags{{ else }}标签{{ end }}</th><td>{{ .Details.Tags }}</td></tr>{{ end }}
+</tbody></table><p class="trade-copy">{{ .Description }}</p>
+    {{ range $.Documents }}<p><a href="{{ $.Prefix }}/downloads/{{ .ID }}">PDF · {{ .Title }}</a></p>{{ end }}</article>
     <form class="trade-card" action="{{ $.Prefix }}/inquiry/basket" method="post">
       <h2>{{ if $.English }}Get a quote{{ else }}采购询价{{ end }}</h2>
       <input type="hidden" name="csrf_token" value="{{ $.CSRF }}">
       <input type="hidden" name="action" value="add">
       <input type="hidden" name="product_id" value="{{ .ID }}">
       <input type="hidden" name="revision" value="{{ .Revision }}">
-      {{ if .Specs }}<label>{{ if $.English }}Variant{{ else }}规格{{ end }}<select name="spec">{{ range .Specifications }}<option>{{ . }}</option>{{ end }}</select></label>{{ end }}
+      {{ if .Specs }}{{ range .Options }}{{ if .Image }}<figure><img width="112" src="/media/{{ .Image }}" alt="{{ .Spec }}" loading="lazy"><figcaption>{{ .Spec }}</figcaption></figure>{{ end }}{{ end }}<label>{{ if $.English }}Variant{{ else }}规格{{ end }}<select name="spec">{{ range .Options }}<option value="{{ .Spec }}">{{ .Spec }} · {{ .SKU }} · MOQ {{ .MOQ }} {{ .Price }} {{ .Lead }}</option>{{ end }}</select></label>{{ end }}
       <label>{{ if $.English }}Unit{{ else }}单位{{ end }}<select name="unit">{{ range .UnitOptions }}<option>{{ . }}</option>{{ end }}</select></label>
-      <label>{{ if $.English }}Quantity (min.{{ else }}数量（最低{{ end }} {{ .MOQ }}）<input type="number" name="quantity" min="{{ .MOQ }}" max="1000000" value="{{ .MOQ }}" required></label>
+      <label>{{ if $.English }}Quantity (min.{{ else }}数量（最低{{ end }} {{ .Minimum }}）<input type="number" name="quantity" min="{{ .Minimum }}" max="1000000" value="{{ .InitialMOQ }}" required></label>
       <button type="submit">{{ if $.English }}Add to inquiry{{ else }}加入询价篮{{ end }}</button>
     {{ if $.WhatsApp }}<p><a class="whatsapp" href="{{ $.WhatsApp }}" target="_blank" rel="noopener noreferrer">WhatsApp ↗</a></p>{{ end }}</form>
   </div>

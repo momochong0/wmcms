@@ -1,17 +1,18 @@
 {{ range .Errors }}<p role="alert" class="alert alert-error">{{ . }}</p>{{ end }}
 <a href="/admin/inquiries">← 客户询盘</a>
-<section class="panel"><h2>跟进与分配</h2>
+{{ if .Plugins.quotes }}<a href="/admin/inquiries/{{ .Inquiry.ID }}/quote">报价版本</a>{{ end }}<section class="panel"><h2>跟进与分配</h2>
  <p>来源 {{ .Assignment.Source }} · 活动 {{ .Assignment.Campaign }}</p>
  <form class="form" method="post" action="/admin/inquiries/{{ .Inquiry.ID }}/follow"><input type="hidden" name="csrf_token" value="{{ $.CSRF }}">
  {{ if .CurrentUser.IsAdmin }}<label class="field">负责人<select name="agent"><option value="0">未分配</option>{{ range .Agents }}<option value="{{ .ID }}" {{ if eq .ID $.Assignment.AgentID }}selected{{ end }}>{{ .Name }}</option>{{ end }}</select></label>{{ end }}
  <label class="field">下次跟进（服务器当地时间）<input name="due" type="datetime-local" value="{{ .Assignment.Due }}"></label>
  <label class="field">跟进说明<textarea name="note" maxlength="2000" required>{{ .Assignment.Note }}</textarea></label><button class="btn btn-primary">保存跟进</button></form>
  {{ range .Assignment.History }}<p>{{ date .Created "2006-01-02 15:04" }} · {{ .Author }} · {{ .Note }}</p>{{ end }}</section>
-{{ with .Inquiry }}
+{{ if and .CurrentUser.IsAdmin .Plugins.transfer }}<a href="/admin/transfer/{{ .Inquiry.ID }}">推送至 ERP 或企业微信</a>{{ end }}{{ with .Inquiry }}
 <section class="panel">
   <h2>{{ .Name }} · {{ .Email }}</h2>
-  <p>{{ .Company }} {{ .Country }} · {{ date .CreatedAt "2006-01-02 15:04:05" }}</p>
-  <p style="white-space:pre-wrap;overflow-wrap:anywhere">{{ .Message }}</p>
+  <p>{{ .Info.Kind }} · {{ .Info.Phone }} · WhatsApp {{ .Info.WhatsApp }} · {{ .Info.Port }} · {{ .Info.Website }} {{ if .Info.FileType }}<a href="/admin/inquiries/{{ .ID }}/file">下载附件 {{ .Info.FileType }}</a>{{ end }}</p><p>{{ .Info.Referrer }} · {{ .Info.Device }} · {{ .Info.Landing }} · {{ .Info.Language }} · {{ .Info.Medium }} · {{ .Info.Term }} · {{ .Info.Content }}</p>
+<p>{{ .Company }} {{ .Country }} · {{ date .CreatedAt "2006-01-02 15:04:05" }}</p>
+  {{ range $key,$value:=.Info.Custom }}<p>{{ $key }} · {{ $value }}</p>{{ end }}<p style="white-space:pre-wrap;overflow-wrap:anywhere">{{ .Message }}</p>
   <div class="table-wrap"><table class="table">
     <thead><tr><th>产品</th><th>型号</th><th>SKU</th><th>规格</th><th>采购数量</th></tr></thead>
     <tbody>{{ range .Items }}<tr><td>{{ .Name }}</td><td>{{ .Model }}</td><td>{{ .SKU }}</td><td>{{ .Spec }}</td><td>{{ .Quantity }} {{ .Unit }}</td></tr>{{ end }}</tbody>
@@ -33,3 +34,5 @@
   {{ end }}
 </section>
 {{ end }}
+
+{{ if .Deliveries }}<section class="panel"><h2>邮件投递记录</h2>{{ range .Deliveries }}<p>{{ date .At "2006-01-02 15:04" }} · {{ if eq .Kind "receipt" }}买家回执{{ else }}团队通知{{ end }} · {{ .To }}</p>{{ end }}</section>{{ end }}

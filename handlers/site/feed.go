@@ -5,10 +5,12 @@ import (
 	"context"
 	"encoding/xml"
 	"errors"
+	"github.com/momochong0/wmcms/plugins"
 	"net/http"
 	"os"
 	"regexp"
 	"slices"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -147,12 +149,49 @@ func (h *Handler) Sitemap(c *webman.Context) error {
 
 	var b strings.Builder
 	b.WriteString(`<?xml version="1.0" encoding="UTF-8"?>` + "\n")
-	b.WriteString(`<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">` + "\n")
+	b.WriteString(`<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">` + "\n")
+	type entry struct{ path, date, freq, lang string }
+	var pagesToIndex []entry
+	groups := map[string]map[string]string{}
+	localized := map[string][]services.LocalSEO{}
+	if plugins.Active(c, "locales") {
+		rows, e := h.products.SEO(ctx, "", false)
+		if e != nil {
+			return e
+		}
+		for _, row := range rows {
+			localized[row.Path] = append(localized[row.Path], row)
+		}
+	}
 	writeURL := func(loc, lastmod, freq string) {
+		lang := "zh"
+		if loc == "/en" || strings.HasPrefix(loc, "/en/") {
+			lang = "en"
+		} else if strings.HasPrefix(loc, "/intl/") {
+			lang, _, _ = strings.Cut(strings.TrimPrefix(loc, "/intl/"), "/")
+		}
+		key := services.SEOBase(loc)
+		if groups[key] == nil {
+			groups[key] = map[string]string{}
+		}
+		groups[key][lang] = loc
+		pagesToIndex = append(pagesToIndex, entry{loc, lastmod, freq, lang})
+	}
+	emit := func(loc, lastmod, freq string, links map[string]string) {
 		if !strings.HasPrefix(loc, "http") {
 			loc = base + loc
 		}
 		b.WriteString("  <url>\n    <loc>" + xmlEscape(loc) + "</loc>\n")
+		if len(links) > 1 {
+			var codes []string
+			for code := range links {
+				codes = append(codes, code)
+			}
+			sort.Strings(codes)
+			for _, code := range codes {
+				b.WriteString(`    <xhtml:link rel="alternate" hreflang="` + xmlEscape(code) + `" href="` + xmlEscape(base+links[code]) + `"/>` + "\n")
+			}
+		}
 		if lastmod != "" {
 			b.WriteString("    <lastmod>" + xmlEscape(lastmod) + "</lastmod>\n")
 		}
@@ -166,7 +205,28 @@ func (h *Handler) Sitemap(c *webman.Context) error {
 	writeURL("/articles", today, "daily")
 	writeURL("/products", today, "daily")
 	writeURL("/en/products", today, "daily")
+	writeURL("/contact", today, "weekly")
+	writeURL("/en/contact", today, "weekly")
+	if plugins.Active(c, "content") {
+		writeURL("/en", today, "daily")
+		writeURL("/en/articles", today, "daily")
+		pages, e := h.products.BlockLinks(ctx)
+		if e != nil {
+			return e
+		}
+		for _, path := range pages {
+			writeURL(path, "", "weekly")
+		}
+	}
+	if plugins.Active(c, "documents") {
+		writeURL("/downloads", today, "weekly")
+		writeURL("/en/downloads", today, "weekly")
+	}
 	links, err := h.products.PublishedLinks(ctx)
+	if err != nil {
+		return err
+	}
+	paths, err := h.products.Paths(ctx)
 	if err != nil {
 		return err
 	}
@@ -177,6 +237,9 @@ func (h *Handler) Sitemap(c *webman.Context) error {
 	slices.Sort(ids)
 	for _, id := range ids {
 		path := "/products/" + strconv.FormatInt(id, 10)
+		if paths[id] != "" {
+			path = "/products/" + paths[id]
+		}
 		writeURL(path, "", "weekly")
 		if links[id] {
 			writeURL("/en"+path, "", "weekly")
@@ -212,6 +275,41 @@ func (h *Handler) Sitemap(c *webman.Context) error {
 		lastmod := a.UpdatedAt.Format("2006-01-02")
 		writeURL("/article/"+a.Slug, lastmod, "monthly")
 	}
+	if plugins.Active(c, "studio") {
+		f, e := h.products.PrimaryStore(ctx)
+		if e != nil {
+			return e
+		}
+		if f.Published {
+			layouts, e := h.products.Layouts(ctx, f.ID)
+			if e != nil {
+				return e
+			}
+			for _, l := range layouts {
+				if l.Published {
+					loc := "/s/" + f.Slug + "/" + l.Slug
+					groups[loc] = map[string]string{f.Lang: loc}
+					pagesToIndex = append(pagesToIndex, entry{loc, "", "weekly", f.Lang})
+				}
+			}
+		}
+	}
+	for _, v := range pagesToIndex {
+		native := groups[services.SEOBase(v.path)]
+		primary := services.PrimaryURL(native)
+		links := services.SEOPaths(primary, native, localized[primary])
+		emit(v.path, v.date, v.freq, links)
+		if v.path == primary {
+			seen := map[string]bool{}
+			for _, m := range localized[primary] {
+				loc := links[services.SEOCode(m.Lang)]
+				if strings.Contains(loc, "?locale=") && !seen[loc] {
+					emit(loc, "", v.freq, links)
+					seen[loc] = true
+				}
+			}
+		}
+	}
 	b.WriteString("</urlset>\n")
 	return c.Blob(http.StatusOK, "application/xml; charset=utf-8", []byte(b.String()))
 }
@@ -239,5 +337,10 @@ func (h *Handler) MediaFile(c *webman.Context) error {
 	}
 	c.WithHeader("Cache-Control", "public, max-age=604800")
 	c.WithHeader("X-Content-Type-Options", "nosniff")
+	if plugins.Active(c, "images") && c.Query("w") != "" {
+		if b, e := plugins.Resize(full, c.QueryInt("w", 0), c.Query("crop") == "1"); e == nil {
+			return c.Blob(200, "image/jpeg", b)
+		}
+	}
 	return c.File(full)
 }

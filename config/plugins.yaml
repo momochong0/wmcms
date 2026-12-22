@@ -1,0 +1,47 @@
+dispatch: ${PLUGIN_DISPATCH:false}
+receipts: ${PLUGIN_RECEIPTS:false}
+batch: ${PLUGIN_BATCH:true}
+documents: ${PLUGIN_DOCUMENTS:true}
+content: ${PLUGIN_CONTENT:true}
+analytics: ${PLUGIN_ANALYTICS:true}
+crm: ${PLUGIN_CRM:true}
+quotes: ${PLUGIN_QUOTES:true}
+quality: ${PLUGIN_QUALITY:true}
+rules: "${TRADE_ASSIGN_RULES:}"
+
+forms: ${PLUGIN_FORMS:false}
+antispam: ${PLUGIN_ANTISPAM:false}
+search: ${PLUGIN_SEARCH:true}
+images: ${PLUGIN_IMAGES:true}
+tracking: ${PLUGIN_TRACKING:false}
+operations: ${PLUGIN_OPERATIONS:true}
+sitebackup: ${PLUGIN_SITEBACKUP:false}
+fields: "${TRADE_FIELDS:}"
+spam: "${TRADE_SPAM_TERMS:}"
+synonyms: "${TRADE_SYNONYMS:}"
+ga: "${GA4_ID:}"
+gtm: "${GTM_ID:}"
+ads: "${GOOGLE_ADS_CONVERSION:}"
+site_dir: "${SITE_BACKUP_DIR:}"
+mirror: "${SITE_BACKUP_MIRROR:}"
+
+factor: ${PLUGIN_FACTOR:false}
+assistant: ${PLUGIN_ASSISTANT:false}
+transfer: ${PLUGIN_TRANSFER:false}
+accounts: "${TOTP_ACCOUNTS:}"
+ai_url: "${TRADE_AI_URL:}"
+ai_key: "${TRADE_AI_KEY:}"
+ai_model: "${TRADE_AI_MODEL:}"
+erp_url: "${TRADE_ERP_URL:}"
+erp_key: "${TRADE_ERP_KEY:}"
+chat_url: "${TRADE_WECHAT_WEBHOOK:}"
+
+videos: ${PLUGIN_VIDEOS:true}
+
+studio: ${PLUGIN_STUDIO:true}
+
+locales: ${PLUGIN_LOCALES:true}
+
+ffmpeg: "${VIDEO_FFMPEG:ffmpeg}"
+
+sync_url: "${TRADE_ERP_SYNC_URL:}"

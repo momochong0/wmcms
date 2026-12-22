@@ -1,0 +1,1 @@
+<section class="panel">{{ range .Errors }}<p role="alert">{{ . }}</p>{{ end }}<form method="post"><input name="csrf_token" type="hidden" value="{{ .CSRF }}"><input name="sku" required value="{{ .SKU }}"><button class="btn">复制至新 SKU</button></form></section>

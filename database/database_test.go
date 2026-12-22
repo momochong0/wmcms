@@ -26,8 +26,8 @@ func TestMigrateStatusAndRollback(t *testing.T) {
 	ctx := context.Background()
 	db := openTestDB(t)
 	all := migrations.All()
-	if len(all) != 7 {
-		t.Fatalf("期望 7 个迁移，得到 %d", len(all))
+	if len(all) != 11 {
+		t.Fatalf("期望 11 个迁移，得到 %d", len(all))
 	}
 	for _, m := range all {
 		if m.Version == "" || m.Name == "" || len(m.Up) == 0 || len(m.Down) == 0 {

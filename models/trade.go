@@ -7,6 +7,7 @@ import (
 
 // Product 的可选规格与单位按行存储，行序就是展示顺序。
 type Product struct {
+	Details ProductDetails
 	CatalogData
 	ID                                                                           int64
 	Name, Model, SKU, Description, Specs, Units, LeadTime, Origin, Terms, Status string
@@ -21,6 +22,7 @@ func (p Product) StatusText() string {
 
 // InquiryItem 是加入询价篮时的产品快照，提交时会核对版本。
 type InquiryItem struct {
+	Price, Currency, Lead        string
 	EnglishName                  string   `json:",omitempty"`
 	UnitOptions                  []string `json:",omitempty"`
 	ProductID                    int64
@@ -32,7 +34,16 @@ type Basket struct {
 	Token string
 	Items []InquiryItem
 }
-type Contact struct{ Name, Email, Company, Country, Message, Source, Campaign string }
+type ContactInfo struct {
+	Custom                                                                                   map[string]string
+	Device, Referrer                                                                         string
+	Phone, WhatsApp, Port, Website, Kind, Language, Medium, Term, Content, Landing, FileType string
+}
+type Contact struct {
+	Info                                                     ContactInfo
+	Attachment                                               []byte `json:"-"`
+	Name, Email, Company, Country, Message, Source, Campaign string
+}
 type Inquiry struct {
 	ID int64
 	Contact

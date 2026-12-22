@@ -102,3 +102,18 @@ func (k *Kernel) RunOnce(ctx context.Context, now time.Time) []Result {
 	}
 	return results
 }
+
+func (k *Kernel) Operations(inquiries *services.Inquiries, n *services.Notifications, backup *services.Backups, monitor, daily bool, base, uploads, dir, mirror string) {
+	if monitor {
+		k.tasks = append(k.tasks, Task{Name: "health-monitor", Expression: "every minute", Description: "异常队列与邮件告警", Run: func(ctx context.Context, now time.Time) (string, error) { return inquiries.Monitor(ctx, n, now) }})
+	}
+	if daily {
+		k.tasks = append(k.tasks, Task{Name: "site-snapshot", Expression: "daily", Description: "每日站点快照和异地目录副本", Run: func(ctx context.Context, now time.Time) (string, error) {
+			msg, e := backup.DailySite(ctx, base, uploads, dir, mirror, now)
+			if e != nil {
+				_ = inquiries.Alert(ctx, n, "snapshot", "站点快照异常", "请检查备份目录及调度日志", now)
+			}
+			return msg, e
+		}})
+	}
+}

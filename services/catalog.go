@@ -173,7 +173,7 @@ func validateCatalog(ctx context.Context, tx *sql.Tx, p *models.Product) ([]int6
 	return ids, nil
 }
 
-const catalogColumns = `,coalesce(category_id,0),coalesce(brand_id,0),coalesce(template_id,0),parameters,en_name,en_description,en_lead,en_origin,en_terms,
+const catalogColumns = `,details,coalesce(category_id,0),coalesce(brand_id,0),coalesce(template_id,0),parameters,en_name,en_description,en_lead,en_origin,en_terms,
  coalesce((SELECT name FROM catalog WHERE id=products.category_id),''),coalesce((SELECT name FROM catalog WHERE id=products.brand_id),''),
  coalesce((SELECT group_concat(media_id,',' ORDER BY position) FROM product_images WHERE product_id=products.id),''),
  coalesce((SELECT group_concat(filename,',' ORDER BY position) FROM product_images JOIN media ON media.id=media_id WHERE product_id=products.id),'')`
@@ -193,18 +193,23 @@ func (s *Products) PublicDetail(ctx context.Context, id int64, english bool) (mo
 	p, err := scanProduct(s.db.QueryRowContext(ctx, "SELECT id,"+productColumns+",revision"+columns+" FROM products"+filter, id))
 	if err == nil && english {
 		p.Translate()
+		if p.Details.EnParams != "" {
+			p.Parameters = p.Details.EnParams
+		}
 	}
 	return p, err
 }
 
 type ProductFilter struct {
+	Range, Min, Max, Synonyms                string
+	Second, SecondValue                      string
 	Query, Category, Brand, Parameter, Value string
 	English, MissingEnglish                  bool
 }
 
 func (s *Products) Search(ctx context.Context, public bool, page int, f ProductFilter) ([]models.Product, int, error) {
 	var args []any
-	where := " WHERE 1=1"
+	where := " WHERE NOT EXISTS(SELECT 1 FROM product_trash WHERE product_id=products.id)"
 	if public {
 		where += " AND status='published'"
 	}
@@ -212,11 +217,18 @@ func (s *Products) Search(ctx context.Context, public bool, page int, f ProductF
 		where += " AND en_name<>''"
 	}
 	if !public && f.MissingEnglish {
-		where += " AND en_name=''"
+		where += " AND (en_name='' OR (description<>'' AND en_description=''))"
 	}
 	if f.Query != "" {
-		where += " AND instr(lower(name||' '||model||' '||sku||' '||en_name),lower(?))>0"
-		args = append(args, f.Query)
+		where += " AND ("
+		for i, k := range f.keywords() {
+			if i > 0 {
+				where += " OR "
+			}
+			where += "instr(lower(name||' '||model||' '||sku||' '||en_name),lower(?))>0"
+			args = append(args, k)
+		}
+		where += ")"
 	}
 	if f.Category != "" {
 		where += ` AND category_id IN (WITH RECURSIVE tree(id) AS (SELECT id FROM catalog WHERE kind='category' AND id=? UNION SELECT c.id FROM catalog c JOIN tree ON c.parent_id=tree.id) SELECT id FROM tree)`
@@ -226,9 +238,18 @@ func (s *Products) Search(ctx context.Context, public bool, page int, f ProductF
 		where += " AND brand_id=?"
 		args = append(args, f.Brand)
 	}
-	if f.Parameter != "" {
-		where += " AND instr(char(10)||parameters||char(10),char(10)||?||'='||?||char(10))>0"
-		args = append(args, f.Parameter, f.Value)
+	paramColumn := "parameters"
+	if f.English {
+		paramColumn = "coalesce(nullif(json_extract(details,'$.EnParams'),''),parameters)"
+	}
+	clause, values := f.numeric(paramColumn)
+	where += clause
+	args = append(args, values...)
+	for _, pair := range [][2]string{{f.Parameter, f.Value}, {f.Second, f.SecondValue}} {
+		if pair[0] != "" {
+			where += " AND instr(char(10)||" + paramColumn + "||char(10),char(10)||?||'='||?||char(10))>0"
+			args = append(args, pair[0], pair[1])
+		}
 	}
 	var n int
 	if err := s.db.QueryRowContext(ctx, "SELECT count(*) FROM products"+where, args...).Scan(&n); err != nil {

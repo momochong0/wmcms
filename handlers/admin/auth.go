@@ -2,6 +2,7 @@ package admin
 
 import (
 	"errors"
+	"github.com/momochong0/wmcms/plugins"
 	"net/http"
 	"net/url"
 	"strings"
@@ -66,6 +67,17 @@ func (h *Handler) Login(c *webman.Context) error {
 		return err
 	}
 
+	if plugins.Enabled("factor") {
+		remember = ""
+		ok, e := webman.MustResolve[*plugins.SecondFactor]().Check(ctx, user.ID, c.Post("otp"), time.Now())
+		if e != nil {
+			return e
+		}
+		if !ok {
+			h.recordAudit(c, user, "auth.factor_failed", "动态验证码未通过", "user", &user.ID)
+			return h.render.Standalone(c, 401, "login", render.Data{"PageTitle": "登录", "Error": "请检查动态验证码和设备时间", "Email": email, "Next": next})
+		}
+	}
 	// 清理本次客户端之前可能残留的旧会话跟踪与「记住我」令牌，避免同一浏览器重复登录后留下活跃记录。
 	oldTrack := middleware.SessionTrackingID(c)
 	oldRemember := middleware.RememberCookieValue(c, h.authCookieOptions())
@@ -90,6 +102,10 @@ func (h *Handler) Login(c *webman.Context) error {
 
 	// 清空旧会话数据、写入用户 ID 并轮换 CSRF 令牌。
 	middleware.StartSession(c, user.ID)
+	c.Session().Set("second_factor", "")
+	if plugins.Enabled("factor") {
+		c.Session().Set("second_factor", "verified")
+	}
 	if h.sessions != nil {
 		rec, err := h.sessions.Start(ctx, user.ID, c.ClientIP(), c.Request.UserAgent(), rememberRaw != "", rememberSelector)
 		if err != nil {

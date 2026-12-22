@@ -1,0 +1,4 @@
+{{ range .Errors }}<p role="alert">{{ . }}</p>{{ end }}
+<section class="panel"><a href="/admin/products">返回产品管理</a>
+{{ if .ProductID }}<h2>产品 #{{ .ProductID }} 的历史版本</h2><form method="post"><input type="hidden" name="csrf_token" value="{{ .CSRF }}"><button class="btn" name="action" value="trash">下架并移入回收站</button></form>{{ else }}<h2>产品回收站</h2>{{ end }}
+<p>恢复为草稿后，请核对内容再发布。</p>{{ range .Items }}<form method="post" action="/admin/products/{{ .ProductID }}/versions" class="filter-bar"><input type="hidden" name="csrf_token" value="{{ $.CSRF }}"><input type="hidden" name="revision" value="{{ .Revision }}">{{ date .At "2006-01-02 15:04" }} · {{ .Name }} · {{ .SKU }} · v{{ .Revision }} · {{ .Status }} <button class="btn" name="action" value="{{ if $.ProductID }}restore{{ else }}recover{{ end }}">恢复为草稿</button></form>{{ else }}暂无记录{{ end }}</section>

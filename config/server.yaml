@@ -8,5 +8,5 @@ watch: false
 watch_interval_ms: 500
 read_header_timeout: 5
 idle_timeout: 120
-# 请求体上限（字节），媒体上传上限 5MB 由应用层单独校验
-body_limit: 8388608
+# 请求体上限（字节），图片和视频由应用层单独校验
+body_limit: ${HTTP_BODY_LIMIT:68157440}

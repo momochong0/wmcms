@@ -1,0 +1,24 @@
+<aside id="privacy-choice" class="trade-card" data-ga="{{ .TrackGA }}" data-gtm="{{ .TrackGTM }}" data-ads="{{ .TrackAds }}" data-action="{{ .TradeEvent }}">
+<p>{{ if .English }}Allow Google analytics and advertising tags? Google may process device and browsing data. You can change this choice at any time.{{ else }}是否允许加载 Google 分析与广告标签？Google 可能处理设备和浏览数据。您可以随时修改选择。{{ end }}</p>
+<button type="button" data-answer="yes">{{ if .English }}Allow{{ else }}同意{{ end }}</button> <button type="button" data-answer="no">{{ if .English }}Decline{{ else }}拒绝{{ end }}</button></aside>
+<button type="button" id="privacy-open">{{ if .English }}Privacy preferences{{ else }}隐私选项{{ end }}</button>
+<script>
+(()=>{
+ const box=document.getElementById('privacy-choice'),key='wmcms.google.v1',d=box.dataset;
+ let loaded=false;
+ function load(){
+ if(loaded)return;loaded=true;
+ const queue=window.dataLayer=window.dataLayer||[];
+ function script(path,id){const s=document.createElement('script');s.async=true;s.src='https://www.googletagmanager.com/'+path+'?id='+encodeURIComponent(id);document.head.appendChild(s)}
+ const event=['generate_lead','add_to_cart','view_item'].includes(d.action)?d.action:'';
+ if(/^GTM-[A-Z0-9]+$/.test(d.gtm)){queue.push({'gtm.start':Date.now(),event:'gtm.js'});script('gtm.js',d.gtm);if(event)queue.push({event});return}
+ const ga=/^G-[A-Z0-9]+$/.test(d.ga)?d.ga:'',ads=/^AW-[0-9]+[/][a-zA-Z0-9_-]+$/.test(d.ads)?d.ads:'';
+ if(!ga&&!ads)return;
+ function tag(){queue.push(arguments)}window.gtag=tag;tag('js',new Date());script('gtag/js',ga||ads.split('/')[0]);if(ga){tag('config',ga,{page_location:location.origin+location.pathname});if(event)tag('event',event,{send_to:ga})}
+ if(ads){tag('config',ads.split('/')[0]);if(event==='generate_lead')tag('event','conversion',{send_to:ads})}
+ }
+ document.getElementById('privacy-open').onclick=()=>box.hidden=false;
+ box.querySelectorAll('button').forEach(b=>b.onclick=()=>{const value=b.dataset.answer;try{localStorage.setItem(key,value)}catch{}box.hidden=true;if(value==='yes')load();else if(loaded)location.reload()});
+ try{const choice=localStorage.getItem(key);box.hidden=!!choice;if(choice==='yes')load()}catch{}
+})();
+</script>

@@ -246,3 +246,6 @@ img { max-width: 100%; height: auto; display: block; }
 .catalog-filter label { margin:0; }
 .whatsapp { color:#08745a; font-weight:600; display:inline-block; padding:10px 0; }
 @media(max-width:540px){.trade-card{padding:16px}.trade-card button,.whatsapp{width:100%;text-align:center}.trade-grid{grid-template-columns:minmax(0,1fr)}}
+
+.mobile-trade{display:none}
+@media(max-width:640px){body{padding-bottom:calc(60px + env(safe-area-inset-bottom))}.mobile-trade{position:fixed;bottom:0;inset-inline:0;z-index:10;display:flex;justify-content:space-around;background:#fff;box-shadow:0 -2px 12px #11234020;padding-bottom:env(safe-area-inset-bottom)}.mobile-trade a{padding:16px 4px;font-weight:600;font-size:14px;color:#16456c}.trade-card input,.trade-card select{min-width:0;max-width:100%}}

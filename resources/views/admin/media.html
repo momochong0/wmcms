@@ -6,7 +6,7 @@
       <input type="hidden" name="csrf_token" value="{{ .CSRF }}">
       <label class="field">
         <span>选择图片文件</span>
-        <input type="file" name="file" accept="image/jpeg,image/png,image/gif,image/webp" required>
+        <input type="file" name="file" {{ if .Plugins.images }}multiple{{ end }} accept="image/jpeg,image/png,image/gif,image/webp" required>
         <small class="field-hint">支持 JPG、PNG、GIF、WebP，单张不超过 {{ .MaxMB }} MB；文件名由服务端随机生成。</small>
       </label>
       <button type="submit" class="btn btn-primary">上传到媒体库</button>

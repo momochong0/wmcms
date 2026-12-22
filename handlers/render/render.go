@@ -4,6 +4,7 @@
 package render
 
 import (
+	"github.com/momochong0/wmcms/plugins"
 	"html"
 	"net/http"
 	"net/url"
@@ -134,7 +135,7 @@ func (r *Renderer) baseData(c *webman.Context, kind string) Data {
 		scripts = r.resolver.Scripts("admin.js")
 	}
 	d := Data{
-		"Site":            site,
+		"Site": site, "Plugins": webman.MustResolve[*plugins.Registry]().Snapshot(c.Request.Context()),
 		"CSRF":            middleware.CSRFToken(c),
 		"CurrentUser":     middleware.CurrentUser(c),
 		"CurrentPath":     c.Path(),
@@ -260,7 +261,37 @@ func (r *Renderer) writeHTML(c *webman.Context, status int, pageObj inertia.Page
 
 // Public 渲染前台页面：partials/header + page + partials/footer。
 func (r *Renderer) Public(c *webman.Context, status int, page string, data Data) error {
+	reg := webman.MustResolve[*plugins.Registry]()
+	if c.Session().String("landing") == "" && len(c.Path()) < 301 {
+		c.Session().Set("landing", c.Path())
+		if ref, e := url.Parse(c.Request.Referer()); e == nil && len(ref.Hostname()) <= 255 {
+			c.Session().Set("referrer_host", ref.Hostname())
+		}
+	}
+	for _, k := range []string{"utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content"} {
+		if v := strings.TrimSpace(c.Query(k)); v != "" && len(v) <= 100 && c.Session().String(k) == "" {
+			c.Session().Set(k, v)
+		}
+	}
+	if status == 404 && plugins.Active(c, "analytics") {
+		_ = webman.MustResolve[*services.Products]().CountEvent(c.Request.Context(), "页面未找到", "全部")
+	}
 	d := merge(r.baseData(c, "public"), data)
+	lang, dict, err := language(c, d)
+	if err != nil {
+		return err
+	}
+	if status == 200 {
+		if err = languageSEO(c, d, lang, dict); err != nil {
+			return err
+		}
+	}
+	packs, err := reg.Packages(c.Request.Context(), true)
+	if err != nil {
+		return err
+	}
+	d["Packages"] = packs
+	d["ExtraFields"] = webman.MustResolve[*plugins.Registry]().Fields
 	pageObj, handled, err := r.startRender(c, status, "public", page, d)
 	if handled || err != nil {
 		return err
@@ -277,7 +308,30 @@ func (r *Renderer) Public(c *webman.Context, status int, page string, data Data)
 	if err != nil {
 		return err
 	}
-	return r.writeHTML(c, status, pageObj, head+body+foot)
+	if reg.Enabled["tracking"] && (reg.GA != "" || reg.GTM != "" || reg.Ads != "") {
+		d["TrackGA"] = reg.GA
+		d["TrackGTM"] = reg.GTM
+		d["TrackAds"] = reg.Ads
+		event := ""
+		if page == "product" {
+			event = "view_item"
+		}
+		if (page == "contact" || page == "inquiry") && status == 200 {
+			event = c.Session().String("trade_event")
+			c.Session().Set("trade_event", "")
+		}
+		d["TradeEvent"] = event
+		panel, e := r.public.Render("partials/consent", d)
+		if e != nil {
+			return e
+		}
+		foot = strings.Replace(foot, "</footer>", panel+"</footer>", 1)
+	}
+	doc := head + body + foot
+	if len(dict) > 0 {
+		doc = translateMarkup(doc, dict)
+	}
+	return r.writeHTML(c, status, pageObj, doc)
 }
 
 // Admin 渲染后台页面：partials/header + page + partials/footer。

@@ -16,9 +16,16 @@ import (
 // SMTP 只发送编号，不把客户资料、用户输入或登录凭据写入邮件或队列日志。
 type SMTP struct {
 	Host, User, Password, From, To string
+	subject, body                  string
 	Port                           int
 }
 
+func (m SMTP) Deliver(ctx context.Context, id int64, to, subject, body string) error {
+	m.To = to
+	m.subject = subject
+	m.body = body
+	return m.Send(ctx, id)
+}
 func (m SMTP) Send(ctx context.Context, id int64) error {
 	return m.send(ctx, id, &tls.Config{ServerName: m.Host, MinVersion: tls.VersionTLS12})
 }
@@ -70,8 +77,12 @@ func (m SMTP) send(ctx context.Context, id int64, config *tls.Config) error {
 	if err != nil {
 		return errors.New("SMTP 无法开始投递")
 	}
-	subject := mime.QEncoding.Encode("UTF-8", fmt.Sprintf("新询盘 #%d", id))
-	_, err = fmt.Fprintf(w, "From: %s\r\nTo: %s\r\nDate: %s\r\nSubject: %s\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: 8bit\r\n\r\n收到新询盘 #%d，请登录 WMCMS 后台查看。\r\n", m.From, m.To, time.Now().Format(time.RFC1123Z), subject, id)
+	if m.subject == "" {
+		m.subject = fmt.Sprintf("新询盘 #%d", id)
+		m.body = fmt.Sprintf("收到新询盘 #%d，请登录 WMCMS 后台查看。", id)
+	}
+	subject := mime.QEncoding.Encode("UTF-8", m.subject)
+	_, err = fmt.Fprintf(w, "From: %s\r\nTo: %s\r\nDate: %s\r\nSubject: %s\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: 8bit\r\n\r\n%s\r\n", m.From, m.To, time.Now().Format(time.RFC1123Z), subject, m.body)
 	if err != nil || w.Close() != nil {
 		return errors.New("SMTP 投递失败")
 	}

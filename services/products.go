@@ -3,6 +3,7 @@ package services
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"slices"
 	"strings"
@@ -20,8 +21,11 @@ const productColumns = "name,model,sku,description,specs,units,moq,lead_time,ori
 
 func scanProduct(row interface{ Scan(...any) error }) (models.Product, error) {
 	var p models.Product
-	var filenames string
-	err := row.Scan(&p.ID, &p.Name, &p.Model, &p.SKU, &p.Description, &p.Specs, &p.Units, &p.MOQ, &p.LeadTime, &p.Origin, &p.Terms, &p.Status, &p.Revision, &p.CategoryID, &p.BrandID, &p.TemplateID, &p.Parameters, &p.EnglishName, &p.EnglishDescription, &p.EnglishLead, &p.EnglishOrigin, &p.EnglishTerms, &p.Category, &p.Brand, &p.Gallery, &filenames)
+	var filenames, details string
+	err := row.Scan(&p.ID, &p.Name, &p.Model, &p.SKU, &p.Description, &p.Specs, &p.Units, &p.MOQ, &p.LeadTime, &p.Origin, &p.Terms, &p.Status, &p.Revision, &details, &p.CategoryID, &p.BrandID, &p.TemplateID, &p.Parameters, &p.EnglishName, &p.EnglishDescription, &p.EnglishLead, &p.EnglishOrigin, &p.EnglishTerms, &p.Category, &p.Brand, &p.Gallery, &filenames)
+	if err == nil {
+		err = json.Unmarshal([]byte(details), &p.Details)
+	}
 	if filenames != "" {
 		p.Images = strings.Split(filenames, ",")
 	}
@@ -65,6 +69,18 @@ func productOptions(raw string, limit int) (string, bool) {
 }
 
 func (s *Products) Save(ctx context.Context, p models.Product) (int64, error) {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, err
+	}
+	defer tx.Rollback()
+	id, err := saveProduct(ctx, tx, p)
+	if err != nil {
+		return 0, err
+	}
+	return id, tx.Commit()
+}
+func saveProduct(ctx context.Context, tx *sql.Tx, p models.Product) (int64, error) {
 	p.Name = strings.TrimSpace(p.Name)
 	p.Model = strings.TrimSpace(p.Model)
 	p.SKU = strings.TrimSpace(p.SKU)
@@ -85,11 +101,6 @@ func (s *Products) Save(ctx context.Context, p models.Product) (int64, error) {
 	if errs.HasErrors() {
 		return 0, errs
 	}
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return 0, err
-	}
-	defer tx.Rollback()
 	images, err := validateCatalog(ctx, tx, &p)
 	if err != nil {
 		return 0, err
@@ -97,6 +108,9 @@ func (s *Products) Save(ctx context.Context, p models.Product) (int64, error) {
 	args := []any{p.Name, p.Model, p.SKU, p.Description, p.Specs, p.Units, p.MOQ, p.LeadTime, p.Origin, p.Terms, p.Status}
 	stmt := "INSERT INTO products(" + productColumns + ") VALUES(?,?,?,?,?,?,?,?,?,?,?)"
 	if p.ID != 0 {
+		if err := saveRevision(ctx, tx, p.ID); err != nil {
+			return 0, err
+		}
 		stmt = "UPDATE products SET (" + productColumns + ")=(?,?,?,?,?,?,?,?,?,?,?), revision=revision+1 WHERE id=?"
 		args = append(args, p.ID)
 	}
@@ -123,5 +137,19 @@ func (s *Products) Save(ctx context.Context, p models.Product) (int64, error) {
 			return 0, err
 		}
 	}
-	return id, tx.Commit()
+	return id, saveDetails(ctx, tx, id, p)
+}
+
+func ApplyERPPrice(ctx context.Context, tx *sql.Tx, id int64, price, currency string) error {
+	p, e := productByID(ctx, tx, id)
+	if e != nil {
+		return e
+	}
+	if p.Details.Price == price && p.Details.Currency == currency {
+		return nil
+	}
+	p.Details.Price = price
+	p.Details.Currency = currency
+	_, e = saveProduct(ctx, tx, p)
+	return e
 }

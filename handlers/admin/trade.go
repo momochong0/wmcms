@@ -68,7 +68,7 @@ func (h *Handler) renderProduct(c *webman.Context, p models.Product, moq string,
 
 func (h *Handler) ProductSave(c *webman.Context) error {
 	moq, _ := strconv.Atoi(c.Post("moq"))
-	p := models.Product{CatalogData: models.CatalogData{CategoryID: formID(c.Post("category_id")), BrandID: formID(c.Post("brand_id")), TemplateID: formID(c.Post("template_id")), Gallery: c.Post("gallery"), Parameters: c.Post("parameters"), EnglishName: c.Post("en_name"), EnglishDescription: c.Post("en_description"), EnglishOrigin: c.Post("en_origin"), EnglishTerms: c.Post("en_terms"), EnglishLead: c.Post("en_lead")}, Name: c.Post("name"), Model: c.Post("model"), SKU: c.Post("sku"), MOQ: moq, Units: c.Post("units"), Specs: c.Post("specs"), LeadTime: c.Post("lead_time"), Terms: c.Post("terms"), Origin: c.Post("origin"), Description: c.Post("description"), Status: c.Post("status")}
+	p := models.Product{Details: models.ProductDetails{Price: c.Post("extra_Price"), Currency: c.Post("extra_Currency"), Tiers: c.Post("extra_Tiers"), Capacity: c.Post("extra_Capacity"), Port: c.Post("extra_Port"), Payment: c.Post("extra_Payment"), Packaging: c.Post("extra_Packaging"), Sample: c.Post("extra_Sample"), OEM: c.Post("extra_OEM"), ODM: c.Post("extra_ODM"), Custom: c.Post("extra_Custom"), Warranty: c.Post("extra_Warranty"), Certificates: c.Post("extra_Certificates"), HSCode: c.Post("extra_HSCode"), Weight: c.Post("extra_Weight"), Dimensions: c.Post("extra_Dimensions"), Tags: c.Post("extra_Tags"), Slug: c.Post("extra_Slug"), Title: c.Post("extra_Title"), Description: c.Post("extra_Description"), EnTitle: c.Post("extra_EnTitle"), EnDescription: c.Post("extra_EnDescription"), EnParams: c.Post("extra_EnParams"), Variants: c.Post("extra_Variants")}, CatalogData: models.CatalogData{CategoryID: formID(c.Post("category_id")), BrandID: formID(c.Post("brand_id")), TemplateID: formID(c.Post("template_id")), Gallery: c.Post("gallery"), Parameters: c.Post("parameters"), EnglishName: c.Post("en_name"), EnglishDescription: c.Post("en_description"), EnglishOrigin: c.Post("en_origin"), EnglishTerms: c.Post("en_terms"), EnglishLead: c.Post("en_lead")}, Name: c.Post("name"), Model: c.Post("model"), SKU: c.Post("sku"), MOQ: moq, Units: c.Post("units"), Specs: c.Post("specs"), LeadTime: c.Post("lead_time"), Terms: c.Post("terms"), Origin: c.Post("origin"), Description: c.Post("description"), Status: c.Post("status")}
 	if raw := c.Param("id"); raw != "" {
 		var ok bool
 		p.ID, ok = parseID(raw)
@@ -94,18 +94,40 @@ func (h *Handler) InquiriesIndex(c *webman.Context) error {
 	page := c.QueryInt("page", 1)
 	unsent := c.Query("unsent") == "1"
 	base := "/admin/inquiries"
-	if unsent {
-		base += "?unsent=1"
+	q := c.Request.URL.Query()
+	q.Del("page")
+	q.Del("export")
+	if len(q) > 0 {
+		base += "?" + q.Encode()
 	}
-	scope := int64(0)
-	if !h.currentUser(c).IsAdmin() {
-		scope = h.currentUser(c).ID
+	f := services.InquiryFilter{Page: page, Scope: h.scope(c), Unsent: unsent, Q: c.Query("q"), Country: c.Query("country"), Status: c.Query("status"), Product: c.Query("product"), Agent: c.Query("agent"), Start: c.Query("start"), End: c.Query("end"), Due: c.Query("due")}
+	ctx := c.Request.Context()
+	if c.Query("export") == "1" {
+		rows := [][]string{{"编号", "客户", "邮箱", "公司", "地区", "状态", "时间"}}
+		for f.Page = 1; ; f.Page++ {
+			list, n, e := h.inquiries.Filter(ctx, f)
+			if e != nil {
+				return e
+			}
+			for _, i := range list {
+				rows = append(rows, []string{itoa(i.ID), i.Name, i.Email, i.Company, i.Country, i.StatusText(), i.CreatedAt.Format("2006-01-02 15:04")})
+			}
+			if f.Page*12 >= n {
+				break
+			}
+		}
+		h.recordAudit(c, nil, "inquiry.export", "导出询盘", "inquiry", nil)
+		return csvFile(c, "inquiries", rows)
 	}
-	list, total, err := h.inquiries.ListAssigned(c.Request.Context(), page, unsent, scope)
+	list, total, err := h.inquiries.Filter(ctx, f)
 	if err != nil {
 		return err
 	}
-	return h.render.Admin(c, 200, "inquiries", render.Data{"PageTitle": "客户询盘", "ActiveNav": "inquiries", "Inquiries": list, "Pagination": render.Paginate(base, page, 12, total)})
+	work, err := h.inquiries.Workload(ctx, f.Scope)
+	if err != nil {
+		return err
+	}
+	return h.render.Admin(c, 200, "inquiries", render.Data{"Work": work, "PageTitle": "客户询盘", "ActiveNav": "inquiries", "Filter": f, "Inquiries": list, "Pagination": render.Paginate(base, page, 12, total)})
 }
 
 func (h *Handler) InquiryDetail(c *webman.Context) error { return h.inquiryAction(c, "") }
@@ -178,5 +200,12 @@ func (h *Handler) inquiryAction(c *webman.Context, action string) error {
 		status = http.StatusUnprocessableEntity
 	}
 	errs, _ := validationErrors(err)
-	return h.render.Admin(c, status, "inquiry", render.Data{"PageTitle": "询盘 #" + itoa(id), "ActiveNav": "inquiries", "Assignment": a, "Agents": agents, "Inquiry": i, "Errors": fieldErrors(errs)})
+	var deliveries []services.Delivery
+	if actor.IsAdmin() {
+		deliveries, err = h.inquiries.DeliveryHistory(ctx, id)
+		if err != nil {
+			return err
+		}
+	}
+	return h.render.Admin(c, status, "inquiry", render.Data{"Deliveries": deliveries, "PageTitle": "询盘 #" + itoa(id), "ActiveNav": "inquiries", "Assignment": a, "Agents": agents, "Inquiry": i, "Errors": fieldErrors(errs)})
 }

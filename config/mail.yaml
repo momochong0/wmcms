@@ -6,3 +6,6 @@ username: ${MAIL_USERNAME:}
 password: ${MAIL_PASSWORD:}
 from: ${MAIL_FROM:}
 to: ${MAIL_INQUIRY_TO:}
+
+receipt_zh: "已收到咨询 {number}。我们将尽快联系您。"
+receipt_en: "We have received your inquiry {number}. We will contact you soon."

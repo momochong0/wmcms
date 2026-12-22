@@ -51,7 +51,7 @@ models/                 数据模型、辅助方法、slug 生成
 database/
   database.go           SQLite 打开与连接配置
   orm/                  泛型轻量 ORM：Repository[T]/Query、字段映射、软删除、钩子、事务
-  migrations/           7 个迁移（产品与询盘 + 基础表 + 平台表：cache/admin_sessions/remember_tokens/
+  migrations/           8 个迁移（产品与询盘 + 基础表 + 平台表：cache/admin_sessions/remember_tokens/
                         audit_logs/notifications 与 articles.deleted_at）
   seeders/              中文示例内容（4 分类、6 标签、7 文章、3 页面）
 cache/                  memory / file / database(SQLite) 缓存驱动与 Manager
@@ -130,7 +130,7 @@ runtime/                运行时生成：日志、会话、缓存、PID（已�
 - 访客通过 `GET /products`、`GET /products/{id}` 选品，`POST /inquiry/basket` 加入、修改数量与单位或移除。相同产品版本、规格和单位合并，最多 50 项。询价篮与当前会话绑定。
 - `GET /inquiry` 查看询价篮，`POST /inquiry` 提交姓名、邮箱、采购需求及可选公司、国家或地区。写操作需要 CSRF。产品版本变化需重新选品。重复提交同一版本返回原编号，不会清空新篮子。历史产品快照随询盘保存。
 - 管理员和业务员可访问 `/admin/inquiries` 与 `/admin/inquiries/{id}`，列表支持 `?unsent=1`，详情通过 POST 到 `/{id}/status` 或 `/{id}/retry` 更新状态或补发通知（相对列表路径）。新询盘向管理员发送站内通知。
-- `config/mail.yaml` 默认 `MAIL_ENABLED=false`。启用时配置 `MAIL_HOST`、`MAIL_PORT`（默认 587，465 为隐式 TLS，其余要求 STARTTLS）、`MAIL_USERNAME`、`MAIL_PASSWORD`、`MAIL_FROM` 和单个收件地址 `MAIL_INQUIRY_TO`。重启 HTTP 与队列进程，确保 queue 进程运行。邮件只包含询盘编号，不含客户资料。
+- `config/mail.yaml` 默认 `MAIL_ENABLED=false`。启用时配置 `MAIL_HOST`、`MAIL_PORT`（默认 587，465 为隐式 TLS，其余要求 STARTTLS）、`MAIL_USERNAME`、`MAIL_PASSWORD`、`MAIL_FROM` 和可逗号分隔的收件地址 `MAIL_INQUIRY_TO`。重启 HTTP 与队列进程，确保 queue 进程运行。团队邮件只含编号。可选回执发送给买家。
 - 邮件任务 `inquiry.notify` 和询盘在同一事务内写入，SMTP 异常由队列按配置退避重试，最终失败可在详情重发。未启用时收到的询盘可在启用后手动补发。SMTP 接收后若本地状态更新失败，重试可能重复通知。
 
 ### 产品目录、客户与运维
@@ -259,5 +259,72 @@ gofmt -l .
 - 正文按可信 HTML 原样渲染（适合单管理员/小团队站点），未集成富文本清洗或 Markdown 编辑器。
 - 会话存储与队列、调度基于单机文件/SQLite；多机部署需要共享会话与数据库方案。实时 Hub 为进程内广播，多进程需外部广播桥接。
 - 中文标题无法直接生成 ASCII slug，会回退为哈希形式；如需可读英文 slug 请在后台手动填写。
-- 媒体库仅支持图片，不含缩略图裁剪。
+- 图片库支持批量上传与按需缩略图，PDF 由资料插件单独管理。
 - 全文搜索目前为 `LIKE` 查询，FTS5 暂未启用。
+
+## 外贸扩展与插件（第八、九次迁移）
+
+- 先备份，再在停写窗口执行 wmcms migrate。迁移 20261223_000008 兼容原产品与询盘，回滚会丢弃新增数据。自定义主题请合并本次新旧模板。勿在生产库做回滚演练。
+- 管理员通过 /admin/plugins 查看 22 个编译期内置插件的状态与入口。配置文件 config/plugins.yaml 对应 .env.example 的 PLUGIN_* 开关，修改后同步重启 HTTP、队列与调度进程。停用插件保留数据。自动分配与客户回执默认关闭。
+- /contact 与 /en/contact 可不选品咨询。询盘和咨询均支持 5 MB 内的单个 PDF、JPEG 或 PNG，附件保存在数据库中，仅在受限的询盘详情下载。/admin/inquiries 支持条件筛选、到期视图与当前数据范围 CSV 导出。PLUGIN_DISPATCH 开启后优先匹配同邮箱最近负责人，否则按在职销售编号轮转。
+- 开启 MAIL_ENABLED 后 MAIL_INQUIRY_TO 可用英文逗号分隔，另通知投递时已分配的在职负责人。PLUGIN_RECEIPTS 开启后才发客户回执，文案见 config/mail.yaml，{number} 替换为编号。成功投递按收件人记录，重试跳过已有成功记录。仅用模拟邮件测试。
+- /admin/batch 预览或导入最多 500 条 XLSX 或 UTF-8 CSV 基础产品数据，每批 2 MB 内，新增草稿，重复 SKU 整批回滚；支持按编号批量变更发布状态。基础 CSV 不含相册、分类、独立规格及扩展字段，不可用于完整备份。
+- 产品编辑器可设置外贸字段、中英文 SEO、英文技术参数、独立规格与短地址。规格行格式为 规格|SKU|起订量|参考价格|交期。旧地址保留并永久跳转，避免将旧地址再次分配给其他产品。
+- /admin/documents 管理公开 PDF 及产品关联资料，/downloads 和 /en/downloads 展示。/admin/blocks 按语言、栏目和短地址维护中英文内容，英文首页 /en，新闻 /en/articles，搜索 /en/search，内容路径 /info/{kind}/{slug} 可带 /en 前缀。/admin/analytics 显示累计统计。客户详情 /admin/clients/{询盘编号} 按邮箱展示历史、等级、标签和负责人。/admin/inquiries/{id}/quote 保存文本报价版本。
+- 停写后运行 wmcms site:backup --to NEW_DIR，使用 wmcms site:restore --from DIR --to NEW_DIR 恢复到独立新目录，目标父目录须存在。包含 site.sqlite、uploads、config 和 resources，未包含 .env、程序及外部服务。单独保管环境变量与程序版本，限制备份目录访问。成功标记为 COMPLETE。恢复仅暂存文件，使用前按目标站配置数据库和上传路径。原 db:backup 及 BACKUP_DAILY 仍仅处理数据库。
+
+- 产品编辑页可按新 SKU 复制为草稿，复制时清空短地址与独立规格配置。/compare 和 /en/compare 通过重复的 id 参数比较 1 至 4 款已发布产品。询盘列表提供跟进计数，详情提供管理员投递记录。已保存报价可通过 ?version=编号 查看打印版，追加 &pi=1 打印形式发票。可手填或自动合计，使用浏览器另存为 PDF。
+
+- PLUGIN_QUALITY 默认开启，管理员使用 /admin/quality 查看在售产品中英文标题重复、缺少摘要和主图以及逐字段翻译覆盖率。同栏目与短地址的双语已发布内容会自动关联并进入站点地图。
+
+- 启用自动分配时，优先选择已启用客户插件中指定的在职负责人，其次沿用同邮箱最近的有效负责人，再按 TRADE_ASSIGN_RULES 顺序匹配，最后轮转。规则样例 country:Canada=12;sku:ABC=13;category:5=14;language:en=15，等号右侧是已启用的业务员或管理员编号，分类匹配产品直接分类。营销报表 /admin/analytics 支持 start、end 两个 UTC 日期和 export=1。每个询盘维度展示最多 100 项，事件展示最多 200 项。
+
+## 第九次迁移与插件使用
+
+升级到 20261224_000009 后才能启动本版 HTTP、队列与调度。自定义主题需同步 resources/views 和静态资源。运行前先在独立副本上验证备份恢复和迁移。生产回滚请保留完整快照，Down 会删除本次新增的业务记录。
+
+- 产品版本和回收站位于产品管理。变更前自动存档。恢复始终为草稿，已删除的媒体或分类需要先处理。独立规格支持追加第六列相册图片编号。批量管理支持单表 XLSX 预览，列顺序同 CSV。报价勾选自动计算时每行输入 品名|数量|单价，数量和单价最多四位小数，金额逐行四舍五入到两位再相加。
+- 管理员在 /admin/assign 批量转交询盘。CRM 通过邮箱建立联系人关系，合并后使用主档负责人，原单据及原始归属保留，解除关联按邮箱逐一操作。启用 PLUGIN_RECEIPTS 后可在 /admin/receipts 覆盖回执正文。
+- PLUGIN_FORMS 开启时可设置 TRADE_FIELDS=budget|预算|Budget|required，多项用英文分号分隔，最多 12 个文本字段。PLUGIN_ANTISPAM 开启时 TRADE_SPAM_TERMS 以英文分号分隔，命中关键词或五个以上链接即标为垃圾，跳过初次分单和邮件。部署后定期复核误判。
+- PLUGIN_SEARCH 支持 TRADE_SYNONYMS=motor,engine,电机 和纯数值技术参数区间，范围使用同一单位。无筛选时提供最多 200 个产品名联想。PLUGIN_IMAGES 支持一次最多 20 张图片，遇错保留已上传部分。媒体链接可带 ?w=320、640、1200 和 crop=1，按需缩放或居中裁剪，无法转换时返回原图。
+- PLUGIN_QUALITY 在 /admin/quality 记录产品英文审核，产品变更后提示复核，不强制拦截发布。PLUGIN_CONTENT 在 /admin/blocks 维护多语内容，正文用单独的 --- 行分段。可通过 ?source=article&id=编号 或 ?source=page&id=编号 复制原文后翻译。相同语言、栏目和短地址保存将覆盖原页面。其他语言链接 /intl/ar/info/faq/trade，ar、fa、he、ur 正文支持 RTL。/admin/history/{article|page|block}/{编号} 可恢复标题与正文为草稿。
+- PLUGIN_TRACKING 默认关闭。配置 GA4_ID 或 GOOGLE_ADS_CONVERSION（AW-数字/标签），或优先使用 GTM_ID。前台访客选择同意后才加载标签，可以通过隐私选项撤回。事件为 view_item、add_to_cart、generate_lead。该开关只控制外部标签，站内统计由 PLUGIN_ANALYTICS 控制。上线前核对隐私文案、容器及事件去重。
+- PLUGIN_OPERATIONS 默认开启。/admin/health 展示 SQLite 查询结果、失败和延迟任务，调度对异常发送站内告警。PLUGIN_SITEBACKUP 默认关闭。启用后每天写 SITE_BACKUP_DIR，默认使用 BACKUP_DIR，可另设 SITE_BACKUP_MIRROR 指向已挂载的独立存储。两个目录必须分开且位于备份源以外。站点目录按日期保留，不自动清理，需规划容量。数据库与文件并非同一瞬间的快照，建议低峰停写。失败目录会保留以供核对，未完成时告警。
+
+## 可选登录与外部接口
+
+- PLUGIN_FACTOR 默认关闭。部署前为每个后台用户单独生成随机 Base32 密钥，按用户编号与验证器配对。TOTP_ACCOUNTS 格式为 编号=密钥，多用户以英文分号分隔，仅通过受控环境注入。先在独立环境验证登录，再全站启用。使用 30 秒六位动态码，服务器和设备需同步时间。未配置的账号无法登录。开启时后台禁用记住我。人员变化需同步维护密钥。密钥不写入项目或数据库，另行保管。
+- PLUGIN_ASSISTANT 启用后管理员在 /admin/draft 主动发送选定文字。TRADE_AI_URL 为兼容 Chat Completions 的完整 HTTPS 地址，TRADE_AI_MODEL 指定模型，TRADE_AI_KEY 通过环境变量设置。结果只供人工校对。
+- PLUGIN_TRANSFER 启用后从询盘详情进入 /admin/transfer/{编号}。管理员确认后向 TRADE_ERP_URL 发送 JSON，可使用 TRADE_ERP_KEY 作为 Bearer 令牌。接收端以 inquiry_id 去重，其他字段为 status、items、country、created_at。TRADE_WECHAT_WEBHOOK 为企业微信群机器人 HTTPS 地址，消息仅提示编号。外部集成默认禁用，不会自动发送。
+
+## 第十次迁移和扩展管理
+
+升级前保留数据库和文件副本，在停写窗口运行 wmcms migrate 到 20261225_000010，再重启进程。同步模板和静态文件，已存在的模板不会被自动覆盖。新增扩展默认开启，停用保留数据。
+
+| 入口 | 使用方式 |
+|---|---|
+| /admin/access | 管理员按编辑和销售两类建立自定义角色。按同类型同名更新，未分配时保持系统权限。业务员数据仍限本人。未勾写入时只读。|
+| /admin/plugins | 支持即时开关的模块提供启用、停用和恢复部署默认值。公告插件可粘贴 JSON 安装及升级。仅接受名称、整数版本、文本、站内链接，不执行外部代码。认证、队列等启动项修改配置后重启进程。|
+| /admin/locales | PLUGIN_LOCALES 控制 HTML 页面词典。按完整可见文字翻译，语言代码例如 fr、ar、pt-br。访客通过 ?locale=fr 选择，?locale=default 恢复。翻译未配置时使用原文。保留表单值和脚本，不改 Inertia 数据、邮件或后台。|
+| /admin/studio | PLUGIN_STUDIO 维护单一主站，页面使用 /s/主站短地址/页面短地址。|
+| /admin/videos | PLUGIN_VIDEOS 管理 MP4 草稿、发布和下架。安装含 libx264 和 AAC 的 FFmpeg 并设置 VIDEO_FFMPEG 为可执行文件路径。转码超时 90 秒，单文件最大 64 MiB。HTTP_BODY_LIMIT 默认 65 MiB，反向代理也需要允许相应大小。视频保存在 uploads/videos，使用站点快照备份。|
+| /admin/erp | PLUGIN_TRANSFER 默认关闭。启用后使用 TRADE_ERP_SYNC_URL 和 TRADE_ERP_KEY 向 HTTPS 接口提交 JSON。人工操作拉取和推送。同步接口独立于原询盘接口。|
+
+ERP 拉取请求为 {"action":"pull"}，返回数据示例如下，可直接填入本地录入框。推送发送 {"action":"push","data":同结构对象}。推送包含在售主 SKU 及本地订单，未同步库存以 Updated 为零表示。接收端应忽略未同步的库存值。数量按整数保存，价格为十进制字符串，Updated 为 Unix 秒。每个订单号对应一个 SKU，状态支持 open、paid、shipped、closed、cancelled。只接受较新时间戳，整批失败回滚，产品价格变更写入版本。上线前按实际 ERP 协议联调。
+
+```json
+{"Inventory":[{"SKU":"ABC","Stock":20,"Price":"1.25","Currency":"USD","Updated":1799000000}],"Orders":[{"Number":"PO01","SKU":"ABC","Quantity":2,"Status":"paid","Updated":1799000000}]}
+```
+
+### 本地验收
+
+运行 go test ./... -count=1 和 go vet ./...。tests/feature/commerce_test.go 使用临时数据库、本地 TLS 模拟 ERP。视频测试需要 PATH 中的 ffmpeg。可选浏览器测试使用 Node、playwright-core 和 Chrome。将 WMCMS_BROWSER_TEST 指向 tests/feature/commerce-browser.js 的绝对路径，WMCMS_CHROMIUM 指向 Chrome，NODE_PATH 指向安装 playwright-core 的 node_modules。运行 go test ./tests/feature -run TestCommerce -v -count=1。浏览器只连接本机隔离站点。
+
+真实部署验收还包括生产规模副本的备份与恢复、代理上传限制、域名与 TLS、专用测试邮箱、标签平台调试、供应商 ERP 沙箱、手机真机和目标国家网络。不要向真实客户投递测试数据。
+
+## 第十一次迁移 · 单租户与国际化
+
+升级前请备份原库和上传文件。停写后运行 `wmcms migrate` 并重启各进程。旧库优先选已发布站点中编号最小的作为主站，没有已发布站点时选最小编号。其他站点和页面原样留在库中，后台和前台均无法访问。首次保存后主站短地址固定。回滚本次迁移会移除单站限制、语言 SEO 记录及新增邮件模板。
+
+- 设置 APP_URL 为正式 HTTPS 根地址。启用 PLUGIN_LOCALES，在 /admin/locales 维护正文词典，在 /admin/seo 配置页面路径、语言、标题、描述及关键词。已有多语版本时以中文路径作为主路径，例如 /products/motor。发布后可以访问 /products/motor?locale=fr-ca。已有原生英文地址优先，未发布页面不会加入站点地图。修改短地址时请同步更新 SEO 路径。词典语言没有页面 SEO 时仅供浏览，不索引该语言副本。
+- /admin/mail-copies 分别配置团队通知及买家回执的主题和正文。按询盘语言匹配区域代码及基础语言，正文必须含 {number}。没有自定义模板时，中文及无语言的回执使用原中文模板，其他语言使用原英文模板，团队保留中文默认文案。邮件需要 MAIL_ENABLED 和队列，买家回执还需 PLUGIN_RECEIPTS。仅用模拟收件人验证。

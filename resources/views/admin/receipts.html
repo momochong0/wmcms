@@ -1,0 +1,2 @@
+<a class="btn" href="/admin/mail-copies">多语言主题和正文</a>
+{{ range .Errors }}<p role="alert">{{ . }}</p>{{ end }}<form method="post" class="panel form"><p>请在正文中保留 {number} 作为询盘编号。保存后优先使用这里的模板。发送还需要启用邮件及队列进程。</p><input type="hidden" name="csrf_token" value="{{ .CSRF }}"><label class="field">中文回执<textarea name="zh" rows="6">{{ .Form.ZH }}</textarea></label><label class="field">英文回执<textarea name="en" rows="6">{{ .Form.EN }}</textarea></label><button class="btn btn-primary">保存</button></form>

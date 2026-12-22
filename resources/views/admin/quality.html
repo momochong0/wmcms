@@ -1,0 +1,5 @@
+{{ range .Errors }}<p role="alert">{{ . }}</p>{{ end }}<div class="toolbar"><a href="/admin/quality">全部在售产品</a><a href="?missing=1">仅看待翻译</a></div>
+<section class="panel table-wrap"><p>按有中文原文的字段计算英文填写比例，不代表译文已审核。页面标题和摘要按前台的回退规则检查。</p>
+<table class="table"><thead><tr><th>产品</th><th>页面检查</th><th>英文进度</th><th>待翻译字段</th></tr></thead><tbody>
+{{ range .Items }}<tr><td><a href="/admin/products/{{ .ID }}/edit">{{ .Name }}</a></td><td>{{ if .SEO }}{{ .SEO }}{{ else }}通过{{ end }}</td><td>{{ .Percent }}%</td><td>{{ .Translation }}<form method="post"><input type="hidden" name="csrf_token" value="{{ $.CSRF }}"><input type="hidden" name="id" value="{{ .ID }}"><input type="hidden" name="revision" value="{{ .Revision }}">{{ index $.Statuses .ID }} <button class="btn">审核通过</button></form></td></tr>{{ else }}<tr><td colspan="4">暂无符合条件的产品</td></tr>{{ end }}
+</tbody></table></section>

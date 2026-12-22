@@ -147,7 +147,7 @@ func TestInstallMigrateAndSeedCommands(t *testing.T) {
 		t.Fatalf("install 退出码 = %d, stderr=%s", code, errOut.String())
 	}
 	text := out.String()
-	for _, want := range []string{"已执行 7 个数据库迁移", "已创建管理员：老板 <boss@example.com>（管理员）", "示例数据：新增分类 4、标签 6、文章 7、页面 3", "安装完成"} {
+	for _, want := range []string{"已执行 11 个数据库迁移", "已创建管理员：老板 <boss@example.com>（管理员）", "示例数据：新增分类 4、标签 6、文章 7、页面 3", "安装完成"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("install 输出缺少 %q:\n%s", want, text)
 		}
@@ -204,7 +204,7 @@ func TestInstallMigrateAndSeedCommands(t *testing.T) {
 	if code := DispatchRun(ctx, base, "migrate:rollback", "--steps", "1"); code != 0 {
 		t.Fatalf("migrate:rollback 退出码 = %d, stderr=%s", code, errOut.String())
 	}
-	if !strings.Contains(out.String(), "已回滚 7 个迁移") {
+	if !strings.Contains(out.String(), "已回滚 11 个迁移") {
 		t.Errorf("migrate:rollback 输出异常: %s", out.String())
 	}
 	// 空库回滚提示
@@ -321,7 +321,7 @@ func TestWorkerCommands(t *testing.T) {
 		t.Fatalf("schedule:list 退出码 = %d, stderr=%s", code, errOut.String())
 	}
 	text := out.String()
-	for _, want := range []string{"NAME", "EXPRESSION", "DESCRIPTION", "publish-scheduled", "prune-failed-jobs", "trade-maintenance", "follow-reminders", "共 4 个定时任务"} {
+	for _, want := range []string{"NAME", "EXPRESSION", "DESCRIPTION", "publish-scheduled", "prune-failed-jobs", "trade-maintenance", "follow-reminders", "health-monitor", "共 5 个定时任务"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("schedule:list 输出缺少 %q:\n%s", want, text)
 		}

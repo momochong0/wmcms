@@ -157,12 +157,12 @@ type Channel struct {
 }
 
 func (s *Inquiries) Customers(ctx context.Context, q string, page int) ([]Customer, int, error) {
-	const group = ` FROM inquiries WHERE status<>'spam' GROUP BY email COLLATE NOCASE HAVING max(instr(lower(email||' '||name||' '||company),lower(?)))>0`
+	const group = ` FROM inquiries i LEFT JOIN client_contacts a ON a.email=i.email WHERE i.status<>'spam' GROUP BY coalesce(a.principal,i.email) COLLATE NOCASE HAVING max(instr(lower(i.email||' '||coalesce(a.principal,'')||' '||i.name||' '||i.company),lower(?)))>0`
 	var n int
 	if err := s.db.QueryRowContext(ctx, "SELECT count(*) FROM (SELECT 1"+group+")", q).Scan(&n); err != nil {
 		return nil, 0, err
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT i.id,i.name,i.email,i.company,i.country,coalesce(c.note,''),g.n FROM (SELECT max(id) last,count(*) n`+group+`) g JOIN inquiries i ON i.id=g.last LEFT JOIN customer_notes c ON c.email=i.email ORDER BY i.id DESC LIMIT 20 OFFSET ?`, q, max(0, min(page-1, (n-1)/20))*20)
+	rows, err := s.db.QueryContext(ctx, `SELECT i.id,i.name,g.principal,i.company,i.country,coalesce(c.note,''),g.n FROM (SELECT coalesce(a.principal,i.email) principal,max(i.id) last,count(*) n`+group+`) g JOIN inquiries i ON i.id=g.last LEFT JOIN customer_notes c ON c.email=g.principal ORDER BY i.id DESC LIMIT 20 OFFSET ?`, q, max(0, min(page-1, (n-1)/20))*20)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -181,7 +181,7 @@ func (s *Inquiries) CustomerNote(ctx context.Context, id int64, note string) err
 	if utf8.RuneCountInString(note) > 1000 {
 		return ValidationErrors{"note": "客户备注最多 1000 字"}
 	}
-	r, err := s.db.ExecContext(ctx, "INSERT OR REPLACE INTO customer_notes(email,note) SELECT email,? FROM inquiries WHERE id=? AND status<>'spam'", strings.TrimSpace(note), id)
+	r, err := s.db.ExecContext(ctx, "INSERT OR REPLACE INTO customer_notes(email,note) SELECT coalesce(a.principal,i.email),? FROM inquiries i LEFT JOIN client_contacts a ON a.email=i.email WHERE i.id=? AND status<>'spam'", strings.TrimSpace(note), id)
 	if err != nil {
 		return err
 	}

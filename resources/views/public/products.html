@@ -1,20 +1,20 @@
 <section class="container trade">
   <h1>{{ if $.English }}Products{{ else }}产品中心{{ end }}</h1><a href="{{ if .English }}/products{{ else }}/en/products{{ end }}">{{ if $.English }}中文{{ else }}English{{ end }}</a>
- <form class="trade-card catalog-filter" method="get"><label>{{ if $.English }}Keywords{{ else }}关键词{{ end }}<input type="search" name="q" value="{{ .Filter.Query }}"></label>
+ <form class="trade-card catalog-filter" method="get"><label>{{ if $.English }}Keywords{{ else }}关键词{{ end }}<input type="search" name="q" list="product-names" value="{{ .Filter.Query }}"></label>
  <label>{{ if $.English }}Category{{ else }}分类{{ end }}<select name="category"><option value="">{{ if $.English }}All{{ else }}全部{{ end }}</option>{{ range .Catalog }}{{ if eq .Kind "category" }}<option value="{{ .ID }}" {{ if eq (printf "%d" .ID) $.Filter.Category }}selected{{ end }}>{{ if and $.English .English }}{{ .English }}{{ else }}{{ .Name }}{{ end }}</option>{{ end }}{{ end }}</select></label><label>{{ if $.English }}Brand{{ else }}品牌{{ end }}<select name="brand"><option value="">{{ if $.English }}All{{ else }}全部{{ end }}</option>{{ range .Catalog }}{{ if eq .Kind "brand" }}<option value="{{ .ID }}" {{ if eq (printf "%d" .ID) $.Filter.Brand }}selected{{ end }}>{{ if and $.English .English }}{{ .English }}{{ else }}{{ .Name }}{{ end }}</option>{{ end }}{{ end }}</select></label>
  <label>{{ if $.English }}Parameter{{ else }}参数名{{ end }}<input name="parameter" value="{{ .Filter.Parameter }}"></label><label>{{ if $.English }}Value{{ else }}参数值{{ end }}<input name="value" value="{{ .Filter.Value }}"></label>
- <button>{{ if $.English }}Search{{ else }}筛选{{ end }}</button></form>
-  <div class="trade-grid">
+ <label>{{ if .English }}Second parameter{{ else }}第二参数名{{ end }}<input name="parameter2" value="{{ .Filter.Second }}"></label><label>{{ if .English }}Value{{ else }}参数值{{ end }}<input name="value2" value="{{ .Filter.SecondValue }}"></label>{{ if .Plugins.search }}<datalist id="product-names">{{ range .Suggestions }}<option value="{{ . }}"></option>{{ end }}</datalist><label>{{ if .English }}Numeric parameter{{ else }}数值参数名{{ end }}<input name="range" value="{{ .Filter.Range }}"></label><label>{{ if .English }}Minimum{{ else }}最小值{{ end }}<input name="min" type="number" step="any" value="{{ .Filter.Min }}"></label><label>{{ if .English }}Maximum{{ else }}最大值{{ end }}<input name="max" type="number" step="any" value="{{ .Filter.Max }}"></label>{{ end }}<button>{{ if $.English }}Search{{ else }}筛选{{ end }}</button></form>
+  <form action="{{ .Prefix }}/compare" method="get"><button>{{ if .English }}Compare up to 4 products{{ else }}对比所选产品（至多四款）{{ end }}</button><div class="trade-grid">
     {{ range .Products }}
-    <article class="trade-card">
-      {{ if .Images }}<img class="product-cover" loading="lazy" src="/media/{{ index .Images 0 }}" alt="{{ .Name }}">{{ end }}<small>{{ .Brand }} {{ .Model }} · {{ .SKU }}</small>
-      <h2><a href="{{ $.Prefix }}/products/{{ .ID }}">{{ .Name }}</a></h2>
-      <p>{{ if $.English }}MOQ{{ else }}起订量{{ end }} {{ .MOQ }} {{ index .UnitOptions 0 }}{{ if .LeadTime }} · {{ if $.English }}Lead time{{ else }}交期{{ end }} {{ .LeadTime }}{{ end }}</p>
-      <a href="{{ $.Prefix }}/products/{{ .ID }}">{{ if $.English }}Request a quote{{ else }}选择规格并询价{{ end }} →</a>
+    <article class="trade-card"><label><input name="id" type="checkbox" value="{{ .ID }}">{{ if $.English }}Compare{{ else }}比较{{ end }}</label>
+      {{ if .Images }}<img class="product-cover" {{ if $.Plugins.images }}srcset="/media/{{ index .Images 0 }}?w=320 320w, /media/{{ index .Images 0 }}?w=640 640w, /media/{{ index .Images 0 }}?w=1200 1200w" sizes="(max-width: 700px) 94vw, 40vw"{{ end }} loading="lazy" src="/media/{{ index .Images 0 }}" alt="{{ .Name }}">{{ end }}<small>{{ .Brand }} {{ .Model }} · {{ .SKU }}</small>
+      <h2><a href="{{ $.Prefix }}/products/{{ .PathKey }}">{{ .Name }}</a></h2>
+      <p>{{ if $.English }}MOQ{{ else }}起订量{{ end }} {{ .Minimum }} {{ index .UnitOptions 0 }}{{ if .LeadTime }} · {{ if $.English }}Lead time{{ else }}交期{{ end }} {{ .LeadTime }}{{ end }}</p>
+      <a href="{{ $.Prefix }}/products/{{ .PathKey }}">{{ if $.English }}Request a quote{{ else }}选择规格并询价{{ end }} →</a>
     </article>
     {{ else }}<p>{{ if $.English }}No matching products.{{ else }}暂无已发布产品。{{ end }}</p>{{ end }}
   </div>
-  {{ if .Pagination.Show }}
+  </form>{{ if .Pagination.Show }}
 <nav class="pagination" aria-label="分页">
   {{ if .Pagination.HasPrev }}<a href="{{ .Pagination.PrevURL }}">← {{ if $.English }}Previous{{ else }}上一页{{ end }}</a>{{ end }}
   <span>{{ if .English }}Page {{ .Pagination.Page }} · {{ .Pagination.Total }} products{{ else }}第 {{ .Pagination.Page }} 页 · 共 {{ .Pagination.Total }} 条{{ end }}</span>
